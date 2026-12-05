@@ -1,0 +1,73 @@
+GRADELUX LENSLAB - INSTALLATION GUIDE
+=====================================
+
+Requirements
+- DaVinci Resolve Studio (DCTL effects need the Studio version).
+- macOS (Apple Silicon or Intel), Windows or Linux with a supported GPU.
+- File supplied: GradeLux_LensLab.dctle (encrypted DCTL).
+
+
+1. Find the LUT folder
+----------------------
+The easiest way, on any system:
+  Resolve > Project Settings > Color Management > Lookup Tables >
+  click "Open LUT Folder".
+
+Default locations:
+  macOS    /Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/
+  Windows  C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\LUT\
+  Linux    /opt/resolve/LUT/   (or /home/<user>/.local/share/DaVinciResolve/LUT/)
+
+
+2. Install
+----------
+1. Optional: create a folder called "GradeLux" inside the LUT folder.
+2. Copy GradeLux_LensLab.dctle into it.
+3. Restart Resolve, or click "Update Lists" on the same Lookup Tables page.
+
+
+3. Apply
+--------
+1. Open the Color page.
+2. Open the Effects panel and drag "DCTL" (ResolveFX Color) onto a node.
+3. In the DCTL List choose GradeLux > GradeLux_LensLab.
+4. The tool loads in a neutral state. Nothing changes until you choose a
+   Lens Profile, a Filter Type, or move a slider.
+
+
+4. Recommended setup
+--------------------
+Project colour science: DaVinci YRGB. No colour space transform is needed.
+LensLab expects Rec.709 Gamma 2.4 in and returns Rec.709 Gamma 2.4.
+
+Suggested GradeLux node order:
+  Denoise > GradeLab > LensLab > ToneLab > HaloLab > PrintLab > GrainLab
+
+- Put LensLab after your conversion to Rec.709 Gamma 2.4 (GradeLab output,
+  or your own grade) and before grain. Grain must stay sharp and on top.
+- LensLab is completely standalone. It doesn't need any other GradeLux tool.
+- Put noise reduction before LensLab, so diffusion and microcontrast work on
+  clean detail.
+
+
+5. Performance
+--------------
+- Quality Mode "Fast" is for editing and playback, "Balanced" (default) for
+  grading, "Ultra" for the final render.
+- Switch effects off (slider at 0, Filter Type None) when you don't need them.
+  Every disabled module is skipped completely.
+- Flare streaks and Ultra mode are the most expensive features. On slower
+  systems use Fast while you work and render on Ultra.
+- Resolve's render cache (Smart or User) helps on heavy timelines.
+
+
+6. Troubleshooting
+------------------
+- Not listed: check the file sits in the LUT folder (or a subfolder), then
+  click Update Lists or restart Resolve.
+- Error message on the node: make sure you're running Resolve Studio and a
+  current version.
+- Image looks too soft or glowy: lower Lens Strength, set Filter Strength to
+  1/8 or 1/4, or reduce Filter Mix.
+- Edges look slightly cropped: that's Automatic Edge Compensation hiding
+  borders from distortion. Untick it, or lower Distortion.

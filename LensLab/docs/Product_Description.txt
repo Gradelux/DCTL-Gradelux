@@ -1,0 +1,80 @@
+GRADELUX LENSLAB
+Lens character for DaVinci Resolve Studio
+=========================================
+
+SHORT DESCRIPTION
+Give clean digital footage the character of real glass. LensLab brings
+55 lens-inspired profiles and 20 filter looks to a single DCTL: softness,
+glow, flare, colour fringing, distortion and falloff, all in one node.
+
+
+FULL DESCRIPTION
+Modern cameras and lenses are clean. Sometimes too clean. LensLab adds the
+optical character that makes an image feel photographed through real
+glass: the gentle softness towards the corners, the glow around a window,
+the streak across a headlight, the warmth of an old coating.
+
+Pick a profile and you're done. Or shape every detail: aperture, focal
+length, coating, softness, aberrations, diffusion, flare and vignette. Add
+a diffusion or streak filter on top, just like on set.
+
+LensLab works on the image you already have. It treats light the way a
+lens does: glow and glare move light around instead of brightening the
+frame, so your exposure and contrast stay where you graded them.
+
+
+WHAT'S INSIDE
+- 55 lens profiles
+    20 cinema spherical, 10 anamorphic, 25 vintage stills
+- 20 filter looks
+    Black and white mists, pearl, silk, fine diffusion, bloom, dream,
+    centre spot, blue and gold streaks. Six strengths, Off to 2.
+- Aperture Character from wide open to f/16
+- Focal Length Character from 18mm to 135mm
+- 6 lens coatings, from uncoated to high transmission
+- Anamorphic character at 1.33x, 1.5x, 1.8x and 2x, without squeezing or
+  cropping your picture
+- Optical detail: softness, centre sharpness, microcontrast, edge
+  softness, field curvature, spherical aberration, swirl
+- Aberrations: chromatic aberration, purple fringing, distortion with
+  automatic edge compensation
+- Light: diffusion, highlight threshold, veiling glare, flare streaks,
+  ghost reflections
+- Falloff: natural and mechanical vignetting, movable optical centre
+- Creative: tilt-shift, prism, diffusion direction, lens asymmetry
+- Fast, Balanced and Ultra quality modes
+- Before / After wipe built in
+
+
+BUILT FOR REAL WORK
+- Loads neutral. Nothing changes until you choose a look.
+- Global Mix 0 returns your original image exactly.
+- Same look at HD, 4K, 8K, vertical, square and scope.
+- Stable on moving lights: no shimmer, no twinkle.
+- Every slider starts at 0 and adjusts the profile you picked, so you can
+  switch profiles without starting again.
+- Works in Rec.709 Gamma 2.4. No colour-space setup needed.
+- Fits the GradeLux workflow:
+  Denoise > GradeLab > LensLab > ToneLab > HaloLab > PrintLab > GrainLab
+
+
+HONEST NOTES
+- LensLab works on the finished 2D image. It can't create real depth of
+  field or real bokeh shapes, and flares only come from lights that are
+  in the frame.
+- Profiles are original GradeLux looks inspired by the character of lens
+  families. They are not measurements of specific lenses, and GradeLux
+  isn't affiliated with any lens or filter maker.
+
+
+REQUIREMENTS
+- DaVinci Resolve Studio (DCTL effects need the Studio version)
+- macOS (Apple Silicon recommended), Windows or Linux with a supported GPU
+
+
+IN THE BOX
+- GradeLux_LensLab.dctle
+- Installation Guide
+- User Guide
+- Lens Profile Guide
+- Filter Profile Guide

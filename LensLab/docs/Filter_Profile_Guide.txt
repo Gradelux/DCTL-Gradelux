@@ -1,0 +1,110 @@
+GRADELUX LENSLAB - FILTER PROFILE GUIDE
+======================================
+
+Filters emulate the look of physical diffusion and effect filters placed
+in front of the lens. They work with any lens profile, including Neutral
+Custom. Every filter is an original GradeLux look inspired by a family of
+real filters. GradeLux isn't affiliated with any filter maker.
+
+Controls
+- Filter Type     choose the filter. None turns the filter stage off.
+- Filter Strength Off, 1/8, 1/4, 1/2, 1, 2. Works like the grades printed on
+                  real filters. 1/4 is the default and a good start.
+- Filter Mix      blends the filter result with the unfiltered image.
+
+All filters keep exposure: diffusion moves light from highlights into the
+area around them. It doesn't add brightness to the frame. "Black" filters
+keep shadows deep. "White" filters lift shadows slightly, like the real
+thing.
+
+Strength guide
+- 1/8  barely visible. Takes the digital edge off.
+- 1/4  everyday diffusion. Visible on lights and bright skin.
+- 1/2  clearly diffused. Good for night, music videos, beauty.
+- 1    strong effect.
+- 2    very strong, stylised.
+
+
+FILTERS
+-------
+01  Classic Black Mist
+    Soft halation around highlights with protected blacks. The classic
+    "softer, more cinematic" filter. Works on almost anything.
+
+02  Classic White Mist
+    Bigger, milkier glow and a gentle lift in the shadows. Lower contrast,
+    hazy and romantic.
+
+03  Silk Black
+    Smooths fine detail and skin texture while keeping contrast and
+    shadows intact. Very little glow.
+
+04  Sparkle Glass
+    Fine glints and a crisp, sparkling glow on small highlights. Gentle
+    softening. Great on jewellery, water and practical lights.
+
+05  Studio Portrait
+    Skin-focused softening: smooths skin texture more than other detail,
+    adds a light glow and keeps blacks deep.
+
+06  Black Fine Diffusion
+    Fine-detail softening with very small glow. Subtle and natural.
+
+07  Sensor Fine Diffusion
+    The subtlest filter. Takes the hard digital edge off fine detail with
+    almost no visible glow.
+
+08  Dimple Soft
+    Softness with a gentle halo. Detail stays readable but looks softer.
+
+09  Soft Contrast
+    Lowers contrast by spreading light into the shadows. Little glow.
+    Opens up harsh, contrasty scenes.
+
+10  Pearl
+    Pearly, slightly warm glow with soft sparkle on highlights.
+
+11  Black Pearl
+    Pearl with protected blacks. Glowing but still contrasty.
+
+12  Bloom Glass
+    Large, soft bloom on bright areas with very little detail softening.
+    Highlights glow, everything else stays sharp.
+
+13  Black Mist
+    A lighter, cleaner black mist. Subtle glow, deep blacks.
+
+14  White Mist
+    A lighter white mist. Soft glow and a little haze.
+
+15  Clear Mist
+    Very gentle glow with almost no softening. Clean and modern.
+
+16  Radiant Edge
+    Strong glow that wraps around bright edges, a warm radiant halo.
+
+17  Dream
+    Heavy, wide glow with lifted, hazy shadows. The most stylised filter.
+
+18  Center Spot
+    Clear in the centre, increasingly diffused towards the edges.
+    Combine with Optical Center X / Y to move the clear area.
+
+19  Blue Streak
+    Horizontal blue streaks from bright lights. Works on any lens profile.
+    Use Flare Length and Flare Width to shape the streaks.
+
+20  Gold Streak
+    Horizontal amber streaks from bright lights.
+
+
+TIPS
+----
+- Filters respond to the brightness of the image. Grade first, then place
+  LensLab, so the filter reacts to the final highlights.
+- Highlight Threshold changes which areas glow. Lower it to let more of
+  the image glow, raise it to keep the glow on lights only.
+- Use Filter Mix for fine control between the strength steps.
+- Combining a characterful lens profile with a strong filter adds up fast.
+  Lower Lens Strength or the filter strength if the image gets too soft.
+- Streak filters can only use lights that are in the frame.

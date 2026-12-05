@@ -1,0 +1,189 @@
+GRADELUX LENSLAB - TECHNICAL DOCUMENTATION
+=========================================
+Version 1.1.0. Source: src/GradeLux_LensLab.dctl (single file, ~85 KB,
+no embedded LUTs, no companion DCTLs).
+
+
+1. SCOPE
+--------
+A single-pass texture DCTL for DaVinci Resolve Studio that emulates lens
+and lens-filter character on display-referred Rec.709 Gamma 2.4 images.
+There are no colour-space, grading or film-emulation controls. Input and
+output are both Rec.709 Gamma 2.4.
+
+
+2. COLOUR PIPELINE
+------------------
+- Decode: v^2.4 for v > 0. Negative values pass through linearly.
+- Sampling cap: code values are capped at 1.25 (about 1.71 linear) when
+  they feed optical sampling. Superwhites can't flood sparse kernels.
+- All optics (blur, scatter, glare, streaks, ghosts) are summed in linear
+  light, then encoded once (v^(1/2.4)).
+- Exact delta composite: out = orig + enc(new) - enc(dec(orig)). Where the
+  optics change nothing, the source returns bit-exact, including
+  superwhites, negatives and values the cap would otherwise touch.
+- Global Mix blends the final code values. Global Mix 0 returns early with
+  the untouched source pixel.
+
+
+3. UNITS AND RESOLUTION INDEPENDENCE
+------------------------------------
+1 U = 0.1% of the frame half diagonal. Every radius, CA shift, streak
+length and ghost size is expressed in U. Normalised coordinates use the
+half diagonal, so 1080p, UHD, 8K, vertical, square and scope frames get the
+same look relative to the picture. The optical centre (and the
+Optical Center X/Y offsets) uses the same normalisation.
+
+
+4. PROCESSING ORDER (per output pixel)
+--------------------------------------
+ 1  Parameter resolve   llResolve(): lens row + aperture + focal + coating
+                        + anamorphic + filter + user offsets -> LLoptics.
+                        Every module gets an activity flag.
+ 2  Geometry            Inverse mapping: radial k1/k2, mustache, anamorphic
+                        cylindrical bow (kx/ky), edge stretch (mu), Brown
+                        decentering (p1/p2), lateral CA per channel, prism.
+                        Conservative 16-point boundary search gives the
+                        automatic edge compensation scale.
+ 3  Engine 1 core PSF   Spatially varying anisotropic kernel (radial /
+                        tangential split for field curvature, astigmatism,
+                        swirl, edge softness, tilt-shift, centre spot).
+                        Gaussian ring weights scaled by sigma. Bilinear
+                        taps when the ring is under 2.5 px.
+                        Fine ring: centre crispness + longitudinal CA.
+ 4  Engine 2 mid        Deterministic rings: microcontrast reference
+                        (two Gaussians, edge protected), spherical-
+                        aberration halo, fine highlight scatter, purple
+                        fringe source.
+ 5  Engine 3 broad      Deterministic double-density rings, elliptical for
+                        anamorphic / Diffusion Direction. Local average for
+                        veil and haze, two-scale highlight scatter.
+ 6  Engine 4 global     Fixed frame grid (4x3 / 6x4 / 8x6) mean for veiling
+                        glare. Identical for every pixel.
+ 7  Engine 5 streaks    1D anisotropic gathers (horizontal / vertical),
+                        stratified spacing, long (flare) and short (glint)
+                        response from one gather.
+ 8  Engine 6 ghosts     Highlights mirrored through the optical centre into
+                        two soft discs with coating-dependent tints.
+ 9  Compose             Core -> loCA/crispness -> microcontrast -> SA ->
+                        filter fine/halo/spot -> glare (shadow toe) and haze
+                        (shadow protection) -> bloom with energy removal ->
+                        purple fringe -> streaks (level-off) -> ghosts ->
+                        soft compression of added light -> vignette
+                        (mechanical + natural) -> spectral transmission ->
+                        encode -> delta composite -> Global Mix ->
+                        Before/After.
+
+
+5. KEY MODELS
+-------------
+Neutral-centred offsets
+  llOffset(base, s, add): s < 0 scales the profile value towards zero,
+  s > 0 adds s*add on top. Every slider is an offset, so profiles can be
+  switched without resets and Neutral Custom can be built from scratch.
+
+Aperture
+  Stops from wide open: s = 2*log2(N/Nmax). Each aberration class has its
+  own exponent, applied relative to the profile's tuned aperture:
+    spherical aberration ~ N^-3, coma / edge softness ~ N^-2,
+    field curvature and longitudinal CA ~ N^-1, lateral CA unchanged,
+    mechanical vignetting gone about 2 stops down, diffraction ~ N.
+  Each profile adds its own rate (apr) and residual floor.
+
+Focal length
+  Relative to the profile's native focal length: wider increases
+  distortion, natural falloff (cos^4-type, scaled by format/focal), corner
+  softness and lateral CA. Longer flattens them.
+
+Coating
+  Multipliers relative to the profile's native coating for glare, flare,
+  ghosts and diffusion, plus a warmth shift and a flare/ghost tint.
+
+Energy-aware scatter
+  Highlight light that is scattered into a halo is removed from its source
+  in proportion (energy factor per filter / lens). Glare and haze move
+  light towards a local or global mean. Mean frame luminance changes stay
+  within about +/-0.04 for every profile on test charts.
+
+Highlight extraction (llHigh)
+  Soft knee above the threshold plus a gentle near-clip boost (k <= 8) to
+  estimate the energy of clipped display-referred highlights.
+
+Pinpoint gate (broad scatter)
+  Broad rings are sampled at twice the ring count, alternating a quarter
+  annulus inside and outside the ring radius. A highlight sample feeds the
+  scatter only if both same-radius neighbours are bright too (ratio
+  squared). Sources smaller than the sub-ring spacing are dropped (their
+  near halo still comes from the dense mid engine). Larger sources render
+  continuously. This stops dotted "petal" rings around small lights.
+
+Streak level-off
+  Final streak light is scaled by 1/(1 + 3*Y). Streaks from small lights
+  pass almost unchanged. Bands from very large bright areas are limited.
+
+Ghost level-off
+  Ghost light is scaled by 1/(1 + 3*Y).
+
+
+6. DETERMINISM AND TEMPORAL STABILITY
+-------------------------------------
+All sampling offsets are fixed relative to the output pixel. There is no
+noise, jitter or per-pixel hash anywhere. The operation is translation
+invariant (apart from the radially varying optics), so a moving light
+keeps an identical halo and streak and nothing twinkles or boils.
+
+
+7. ROBUSTNESS
+-------------
+- Every texture coordinate is clamped in code. Reads never depend on the
+  host's address mode (CPU harness: zero out-of-range reads in all tests).
+- Sampled values are sanitised before decoding: NaN -> 0, range limited
+  to [-0.5, 1e4] code. The comparison chain is ordered so NaN still maps
+  to 0 if a GPU compiler removes the explicit NaN test under fast math.
+- Ratios use guarded denominators. Exponents and powers only see
+  non-negative arguments. Kernel weights are normalised.
+- Added light is soft-compressed towards each channel's headroom, so
+  flare and glow never hard clip.
+- No recursion, no dynamic allocation, no pointers to device memory.
+  Fixed loop bounds per quality mode.
+
+
+8. PERFORMANCE
+--------------
+Cost scales with the modules that are active. Disabled modules are skipped
+(flags from llResolve). Approximate texture reads per pixel (all lens
+modules active, typical character profile, from the CPU harness counter):
+see Testing_Checklist.txt, section "Performance". Streaks and Ultra are the
+most expensive features. CPU harness timings are only relative; real GPU
+frame times must be measured in Resolve.
+
+
+9. PORTABILITY NOTES (Metal priority)
+-------------------------------------
+- Uses only standard DCTL maths functions: _powf, _exp2f, _log2f, _logf,
+  _expf, _sqrtf, _cosf, _sinf, _fabs, _floorf, plus __CONSTANT__ tables and
+  typedef structs (the same family as shipped GradeLux DCTLs).
+- All float literals carry the f suffix. No double precision.
+- All float3 maths goes through small helper functions (no reliance on
+  operator overloading).
+- One local macro (LL_BRD_ACC) is defined and undefined inside the broad
+  engine. Plain C preprocessor, supported by all DCTL back ends.
+- Not yet compiled in Resolve. See Testing_Checklist.txt.
+
+
+10. FILES
+---------
+src/GradeLux_LensLab.dctl      the product source (encrypt to .dctle).
+versions/                      frozen milestones (never edited).
+docs/                          customer and internal documentation.
+dev/                           CPU test harness (not shipped):
+  dctl_shim.h, driver.c        C shim and driver (builds the DCTL as C).
+  make_tests.py                synthetic charts, night and portrait scenes.
+  validate.py, sweep.py        validation suite and profile sweep.
+  tables.py, gen_params.py     table parser and Profile_Parameters generator.
+  setcell.py                   table cell editor.
+
+Build the harness (from dev/):
+  gcc -std=c99 -O3 -ffast-math -fopenmp -Wall -Wextra \
+      -Wno-unused-parameter -Wno-unused-function -o driver driver.c -lm
+Read counter build: add -DLL_COUNT and drop -fopenmp.

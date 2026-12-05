@@ -1,0 +1,1374 @@
+// =============================================================================
+//  GradeLux LensLab  v1.1.0
+//  Lens-inspired optical character for DaVinci Resolve Studio (texture DCTL)
+//
+//  (c) GradeLux. Commercial product. Distribute to customers only as .dctle.
+//
+//  INPUT / OUTPUT : Rec.709, Gamma 2.4 (display referred). No colour-space
+//                   controls by design. Optics are computed internally in
+//                   linear light and returned to Gamma 2.4.
+//  NODE PLACEMENT : Denoise > GradeLab > LensLab > ToneLab > HaloLab >
+//                   PrintLab > GrainLab.  Standalone: needs no other tool.
+//  IDENTITY       : Neutral Custom profile with all sliders at 0 (the import
+//                   defaults) or Global Mix 0 returns the source pixel
+//                   untouched (exact early return, no processing).
+//
+//  ARCHITECTURE (single pass, gather based; see Technical_Documentation.txt)
+//    1  Parameter resolve : lens table + aperture + focal + coating +
+//                           anamorphic + neutral-centred user offsets.
+//    2  Geometry          : radial / mustache / cylindrical / mumps /
+//                           decentering distortion, lateral CA, prism,
+//                           conservative automatic edge compensation.
+//    3  Core PSF          : spatially varying anisotropic kernel (radial /
+//                           tangential), bilinear per-channel taps.
+//    4  Fine ring         : center crispness + longitudinal CA.
+//    5  Mid gather        : microcontrast reference, spherical-aberration
+//                           halo, fine highlight scatter, purple fringing.
+//    6  Broad gather      : mid / broad highlight scatter, local veil.
+//    7  Global grid       : frame mean for veiling glare.
+//    8  Streak gathers    : horizontal / vertical anisotropic flare.
+//    9  Ghost gather      : image-driven mirrored reflection.
+//   10  Compose           : energy-aware light transport, vignetting,
+//                           spectral transmission, encode, Global Mix.
+//
+//  Every module is skipped when its controls resolve to zero.
+//
+//  STATUS: v1.1.0. Validated on a CPU harness only (C99 / C++ / clang, fast
+//  math): exact identity, no NaN / Inf, no out-of-range reads, 55 profiles x
+//  20 filters, 5 frame shapes. NOT yet compiled or viewed inside DaVinci
+//  Resolve (Metal / CUDA / OpenCL). See Testing_Checklist.txt.
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+//  USER INTERFACE
+// -----------------------------------------------------------------------------
+// Main
+DEFINE_UI_PARAMS(lensProfile, Lens Profile, DCTLUI_COMBO_BOX, 0, { LP00, LP01, LP02, LP03, LP04, LP05, LP06, LP07, LP08, LP09, LP10, LP11, LP12, LP13, LP14, LP15, LP16, LP17, LP18, LP19, LP20, LP21, LP22, LP23, LP24, LP25, LP26, LP27, LP28, LP29, LP30, LP31, LP32, LP33, LP34, LP35, LP36, LP37, LP38, LP39, LP40, LP41, LP42, LP43, LP44, LP45, LP46, LP47, LP48, LP49, LP50, LP51, LP52, LP53, LP54, LP55 }, { Neutral Custom, Cine Heritage, Cine Warm Studio, Cine Warm LF, Cine Seventies, Cine Clean Modern, Cine Fast Eighties, Cine Standard Vintage, Cine Neutral, Cine Precision, Cine Precision LF, Cine Golden Age, Cine Eastern Vintage, Cine Wild Vintage, Cine Refined Fast, Cine Refined, Cine Gentle LF, Cine Zoom, Cine Studio Classic, Cine Vintage LF, Cine Rehoused Stills, Ana Seventies, Ana Controlled, Ana Modern, Ana Eastern, Ana Round Front, Ana Square Front, Ana Organic, Ana Precision, Ana Character, Ana Soft Lite, Still 50 Classic, Still 55 Glow, Still 35 Warm, Still 85 Portrait, Still 50 Crisp, Still 85 Crisp, Still 35 Wide Fast, Still 135 Tele, Still 50 Refined, Still 35 Refined, Still 50 Night, Still 28 Compact, Still 58 Swirl, Still 85 Swirl, Still 85 Soft, Still 50 Amber, Still 50 Neutral, Still 35 Neutral, Still 50 Compact, Still 58 Silk, Still 85 Warm, Still 85 Brass, Still 100 Bubble, Still 50 Zebra, Still 50 Modern Fast })
+DEFINE_UI_PARAMS(lensStrength, Lens Strength, DCTLUI_SLIDER_FLOAT, 100.0, 0.0, 200.0, 1.0)
+DEFINE_UI_PARAMS(apertureChar, Aperture Character, DCTLUI_COMBO_BOX, 0, { AP_DEF, AP_WIDE, AP_F12, AP_F14, AP_F20, AP_F28, AP_F40, AP_F56, AP_F80, AP_F110, AP_F160 }, { Lens Default, Wide Open, f/1.2, f/1.4, f/2, f/2.8, f/4, f/5.6, f/8, f/11, f/16 })
+DEFINE_UI_PARAMS(focalChar, Focal Length Character, DCTLUI_COMBO_BOX, 0, { FL_DEF, FL_18, FL_24, FL_28, FL_35, FL_40, FL_50, FL_58, FL_65, FL_75, FL_85, FL_100, FL_135 }, { Lens Default, 18mm, 24mm, 28mm, 35mm, 40mm, 50mm, 58mm, 65mm, 75mm, 85mm, 100mm, 135mm })
+DEFINE_UI_PARAMS(lensCoating, Lens Coating, DCTLUI_COMBO_BOX, 0, { CO_DEF, CO_UNC, CO_SGL, CO_VMC, CO_MMC, CO_LOW, CO_HTR }, { Lens Default, Uncoated, Single Coated, Vintage Multi-Coated, Modern Multi-Coated, Low Contrast, High Transmission })
+DEFINE_UI_PARAMS(filterType, Filter Type, DCTLUI_COMBO_BOX, 0, { FT00, FT01, FT02, FT03, FT04, FT05, FT06, FT07, FT08, FT09, FT10, FT11, FT12, FT13, FT14, FT15, FT16, FT17, FT18, FT19, FT20 }, { None, Classic Black Mist, Classic White Mist, Silk Black, Sparkle Glass, Studio Portrait, Black Fine Diffusion, Sensor Fine Diffusion, Dimple Soft, Soft Contrast, Pearl, Black Pearl, Bloom Glass, Black Mist, White Mist, Clear Mist, Radiant Edge, Dream, Center Spot, Blue Streak, Gold Streak })
+DEFINE_UI_PARAMS(filterStrength, Filter Strength, DCTLUI_COMBO_BOX, 2, { FS_OFF, FS_E, FS_Q, FS_H, FS_1, FS_2 }, { Off, 1/8, 1/4, 1/2, 1, 2 })
+DEFINE_UI_PARAMS(filterMix, Filter Mix, DCTLUI_SLIDER_FLOAT, 100.0, 0.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(globalMix, Global Mix, DCTLUI_SLIDER_FLOAT, 100.0, 0.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(qualityMode, Quality Mode, DCTLUI_COMBO_BOX, 1, { QM_FAST, QM_BAL, QM_ULTRA }, { Fast, Balanced, Ultra })
+// Optical Detail (neutral-centred offsets on the selected profile)
+DEFINE_UI_PARAMS(opticalSoftness, Optical Softness, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(centerSharpness, Center Sharpness, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(microcontrast, Microcontrast, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(edgeSoftness, Edge Softness, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(fieldCurvature, Field Curvature, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(sphericalAb, Spherical Aberration, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(swirlAmt, Swirl, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+// Optical Aberrations
+DEFINE_UI_PARAMS(chromaticAb, Chromatic Aberration, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(purpleFringe, Purple Fringing, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(distortionAmt, Distortion, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(anaCharacter, Anamorphic Character, DCTLUI_COMBO_BOX, 0, { AN_DEF, AN_SPH, AN_133, AN_150, AN_180, AN_200 }, { Lens Default, Spherical, 1.33x, 1.5x, 1.8x, 2x })
+DEFINE_UI_PARAMS(anaStrength, Anamorphic Strength, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+// Diffusion and Flare
+DEFINE_UI_PARAMS(diffusionAmt, Diffusion, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(diffusionRadius, Diffusion Radius, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(hlThreshold, Highlight Threshold, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(veilingGlare, Veiling Glare, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(flareIntensity, Flare Intensity, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(flareLength, Flare Length, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(flareWidth, Flare Width, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(flareColor, Flare Color, DCTLUI_COMBO_BOX, 0, { FC_DEF, FC_NEU, FC_WRM, FC_COL, FC_BLU, FC_AMB }, { Lens Default, Neutral, Warm, Cool, Blue, Amber })
+DEFINE_UI_PARAMS(flareDirection, Flare Direction, DCTLUI_COMBO_BOX, 0, { FD_DEF, FD_HOR, FD_VER, FD_CRS }, { Lens Default, Horizontal, Vertical, Cross })
+DEFINE_UI_PARAMS(ghostAmt, Ghost Reflection, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 1.0)
+// Falloff and Geometry
+DEFINE_UI_PARAMS(vignetteAmt, Vignette, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(vignetteRadius, Vignette Radius, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(vignetteSoftness, Vignette Softness, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(centerX, Optical Center X, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(centerY, Optical Center Y, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(compZoom, Compensation Zoom, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 20.0, 0.1)
+DEFINE_UI_PARAMS(autoComp, Automatic Edge Compensation, DCTLUI_CHECK_BOX, 1)
+// Creative Optics
+DEFINE_UI_PARAMS(tiltShift, Tilt-Shift Softness, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(prismSep, Prism Separation, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(diffDirection, Diffusion Direction, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(lensAsymmetry, Lens Asymmetry, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 1.0)
+// Compare
+DEFINE_UI_PARAMS(beforeAfter, Before / After, DCTLUI_CHECK_BOX, 0)
+DEFINE_UI_PARAMS(wipePos, Wipe, DCTLUI_SLIDER_FLOAT, 50.0, 0.0, 100.0, 0.1)
+
+DEFINE_UI_TOOLTIP(Lens Profile, "Loads a complete lens-inspired optical character. Neutral Custom applies only the sliders you change. Profiles are artistic approximations, not measurements of real lenses.")
+DEFINE_UI_TOOLTIP(Lens Strength, "Scales the selected profile from 0 to 200 percent. The physical filter is not affected.")
+DEFINE_UI_TOOLTIP(Aperture Character, "Changes the profile's wide-open character (softness, spherical aberration, vignetting, fringing). Does not change exposure or create real depth of field.")
+DEFINE_UI_TOOLTIP(Focal Length Character, "Adjusts distortion, falloff, corner softness and lateral colour for a wider or longer lens. Not a zoom: framing and perspective are unchanged.")
+DEFINE_UI_TOOLTIP(Lens Coating, "Changes veiling glare, flare and ghost colour and strength, and a very subtle transmission tint.")
+DEFINE_UI_TOOLTIP(Filter Type, "Physical diffusion or streak filter, independent of the lens. Filter strengths are artistic approximations.")
+DEFINE_UI_TOOLTIP(Global Mix, "Blends the complete result with the original. 0 returns the original image exactly.")
+DEFINE_UI_TOOLTIP(Quality Mode, "Fast for playback, Balanced for grading, Ultra for final render.")
+DEFINE_UI_TOOLTIP(Microcontrast, "Fine local detail contrast with edge protection. Not a global contrast control.")
+DEFINE_UI_TOOLTIP(Swirl, "Tangential peripheral softness inspired by swirly lenses. A flat image cannot recreate true swirly bokeh.")
+DEFINE_UI_TOOLTIP(Distortion, "Positive adds barrel distortion. Negative first removes the profile distortion, then adds pincushion.")
+DEFINE_UI_TOOLTIP(Anamorphic Character, "Anamorphic traits: oval softness, horizontal scatter, streaks, cylindrical bow and edge stretch. The image is never stretched, cropped or letterboxed.")
+DEFINE_UI_TOOLTIP(Veiling Glare, "Scattered light inside the lens. Lowers contrast by redistributing light, it does not brighten the frame.")
+DEFINE_UI_TOOLTIP(Flare Intensity, "Image-driven streaks from bright areas in frame. Cannot simulate light sources outside the frame.")
+DEFINE_UI_TOOLTIP(Ghost Reflection, "Image-driven reflection of bright areas mirrored through the optical center. Position with Optical Center X and Y.")
+DEFINE_UI_TOOLTIP(Automatic Edge Compensation, "Applies the smallest crop that keeps distortion and colour fringing from pulling in the frame edge.")
+DEFINE_UI_TOOLTIP(Before / After, "Original on the left of the wipe, LensLab on the right.")
+
+// -----------------------------------------------------------------------------
+//  CONSTANTS AND TABLES
+// -----------------------------------------------------------------------------
+#define LL_PI      3.14159265f
+#define LL_TWO_PI  6.28318531f
+#define LL_NLENS   56
+#define LL_LN      40
+#define LL_NFILT   21
+#define LL_FN      20
+#define LL_CN      8
+
+// LENS TABLE: one row of 40 values per profile. Column map (see Profile_Parameters.txt):
+//  0 fmax  1 fdef  2 fnat  3 fmt   4 coat  5 sq
+//  6 sc    7 se    8 sp    9 fc   10 fcr  11 ast  12 sw   13 swr
+// 14 mic  15 cr   16 sa   17 sar
+// 18 k1   19 k2   20 kx   21 mu   22 dec
+// 23 caR  24 caB  25 caL  26 pf
+// 27 dif  28 difr 29 glr  30 gho  31 stk  32 stl  33 fcol
+// 34 trw  35 trg  36 vig  37 pup  38 apr  39 thr
+// Units: softness / CA in U (1 U = 0.1% of the half diagonal), distortion in
+// normalized inverse-mapping coefficients (+ = barrel), vignetting as relative amounts.
+__CONSTANT__ float LENS_T[LL_NLENS * LL_LN] = {
+// 00 Neutral Custom
+ 1.4f,1.4f,50.0f,21.6f,4.0f,1.0f, 0.0f,0.0f,2.0f,0.0f,0.5f,0.0f,0.0f,0.5f, 0.0f,0.0f,0.0f,1.0f, 0.0f,0.0f,0.0f,0.0f,0.0f, 0.0f,0.0f,0.0f,0.0f, 0.0f,1.0f,0.0f,0.0f,0.0f,1.0f,0.0f, 0.0f,0.0f,0.0f,0.0f,1.0f,0.0f,
+// 01 Cine Heritage
+ 2.0f,2.3f,40.0f,14.4f,2.0f,1.0f, 0.36f,1.2f,2.2f,0.6f,0.55f,0.3f,0.4f,0.6f, -0.18f,0.0f,0.066f,1.1f, 0.012f,0.0f,0.0f,0.0f,0.1f, 0.35f,-0.25f,0.35f,0.3f, 0.35f,1.1f,0.009f,1.4f,0.05f,0.8f,1.0f, 0.45f,0.05f,0.7f,0.6f,1.1f,-0.02f,
+// 02 Cine Warm Studio
+ 2.0f,2.0f,40.0f,14.4f,4.0f,1.0f, 0.096f,0.525f,2.4f,0.225f,0.6f,0.15f,0.1f,0.65f, -0.05f,0.1f,0.0275f,1.0f, 0.006f,0.0f,0.0f,0.0f,0.03f, 0.15f,-0.1f,0.15f,0.12f, 0.15f,1.0f,0.0045f,0.8f,0.02f,0.8f,1.0f, 0.3f,0.02f,0.45f,0.55f,0.9f,0.0f,
+// 03 Cine Warm LF
+ 2.0f,2.0f,50.0f,22.3f,4.0f,1.0f, 0.064f,0.45f,2.6f,0.1875f,0.65f,0.1f,0.1f,0.7f, -0.04f,0.12f,0.0275f,1.2f, 0.004f,0.0f,0.0f,0.0f,0.02f, 0.12f,-0.08f,0.15f,0.1f, 0.14f,1.2f,0.0036f,0.7f,0.02f,0.8f,1.0f, 0.28f,0.02f,0.5f,0.5f,0.9f,0.0f,
+// 04 Cine Seventies
+ 1.5f,1.5f,35.0f,14.4f,3.0f,1.0f, 0.28f,0.975f,2.0f,0.45f,0.5f,0.2f,0.25f,0.6f, -0.12f,0.0f,0.088f,1.3f, 0.015f,-0.004f,0.0f,0.0f,0.1f, 0.45f,-0.3f,0.45f,0.4f, 0.42f,1.25f,0.0075f,1.2f,0.06f,0.9f,4.0f, 0.4f,-0.04f,0.8f,0.6f,1.2f,-0.04f,
+// 05 Cine Clean Modern
+ 1.3f,1.5f,50.0f,14.4f,4.0f,1.0f, 0.08f,0.45f,2.4f,0.1875f,0.6f,0.1f,0.05f,0.6f, 0.02f,0.15f,0.022f,1.0f, 0.008f,0.0f,0.0f,0.0f,0.02f, 0.2f,-0.12f,0.2f,0.15f, 0.12f,1.0f,0.0036f,0.7f,0.02f,0.8f,2.0f, 0.15f,0.0f,0.55f,0.55f,1.0f,0.0f,
+// 06 Cine Fast Eighties
+ 1.3f,1.3f,35.0f,14.4f,3.0f,1.0f, 0.12f,1.05f,2.6f,0.525f,0.5f,0.35f,0.3f,0.55f, 0.12f,0.3f,0.066f,0.9f, 0.02f,-0.006f,0.0f,0.0f,0.05f, 0.4f,-0.35f,0.45f,0.45f, 0.25f,0.9f,0.006f,1.3f,0.05f,0.7f,2.0f, 0.05f,0.05f,0.95f,0.6f,1.3f,0.0f,
+// 07 Cine Standard Vintage
+ 2.1f,2.1f,32.0f,14.4f,3.0f,1.0f, 0.12f,0.675f,2.3f,0.3375f,0.55f,0.2f,0.15f,0.6f, 0.06f,0.15f,0.033f,1.0f, 0.015f,0.0f,0.0f,0.0f,0.04f, 0.3f,-0.2f,0.25f,0.25f, 0.18f,1.0f,0.006f,1.0f,0.03f,0.8f,0.0f, 0.05f,0.0f,0.6f,0.6f,1.0f,0.0f,
+// 08 Cine Neutral
+ 1.9f,2.0f,32.0f,14.4f,4.0f,1.0f, 0.04f,0.3375f,2.6f,0.15f,0.65f,0.05f,0.05f,0.7f, 0.1f,0.15f,0.011f,0.8f, 0.005f,0.0f,0.0f,0.0f,0.01f, 0.12f,-0.08f,0.1f,0.1f, 0.06f,0.9f,0.0024f,0.6f,0.02f,0.7f,2.0f, 0.0f,0.0f,0.4f,0.5f,0.9f,0.02f,
+// 09 Cine Precision
+ 1.3f,1.4f,40.0f,14.4f,4.0f,1.0f, 0.016f,0.1875f,2.8f,0.075f,0.7f,0.0f,0.0f,0.7f, 0.15f,0.25f,0.0055f,0.8f, 0.002f,0.0f,0.0f,0.0f,0.0f, 0.05f,-0.03f,0.05f,0.05f, 0.03f,0.8f,0.0015f,0.4f,0.01f,0.7f,2.0f, 0.0f,0.0f,0.3f,0.45f,0.8f,0.03f,
+// 10 Cine Precision LF
+ 1.5f,1.5f,50.0f,22.3f,4.0f,1.0f, 0.032f,0.2625f,2.8f,0.1125f,0.7f,0.05f,0.05f,0.7f, 0.08f,0.15f,0.0165f,1.1f, 0.003f,0.0f,0.0f,0.0f,0.01f, 0.08f,-0.05f,0.08f,0.08f, 0.1f,1.1f,0.0024f,0.6f,0.02f,0.8f,1.0f, 0.1f,0.0f,0.45f,0.5f,0.9f,0.01f,
+// 11 Cine Golden Age
+ 2.3f,2.3f,50.0f,14.4f,2.0f,1.0f, 0.32f,0.9f,2.0f,0.45f,0.5f,0.15f,0.2f,0.6f, -0.25f,0.0f,0.11f,1.4f, 0.008f,0.0f,0.0f,0.0f,0.08f, 0.3f,-0.2f,0.3f,0.3f, 0.45f,1.4f,0.0135f,1.5f,0.04f,0.8f,1.0f, 0.25f,0.0f,0.6f,0.55f,1.0f,-0.05f,
+// 12 Cine Eastern Vintage
+ 2.0f,2.0f,40.0f,14.4f,2.0f,1.0f, 0.24f,0.9f,2.2f,0.4125f,0.55f,0.25f,0.2f,0.6f, -0.12f,0.0f,0.066f,1.2f, 0.01f,0.0f,0.0f,0.0f,0.08f, 0.35f,-0.25f,0.3f,0.3f, 0.35f,1.2f,0.009f,1.3f,0.05f,0.9f,1.0f, 0.35f,0.06f,0.7f,0.6f,1.1f,-0.03f,
+// 13 Cine Wild Vintage
+ 1.4f,1.4f,35.0f,14.4f,3.0f,1.0f, 0.36f,1.65f,1.8f,0.825f,0.45f,0.45f,0.7f,0.5f, -0.15f,0.0f,0.11f,1.2f, 0.02f,-0.008f,0.0f,0.0f,0.25f, 0.6f,-0.45f,0.5f,0.55f, 0.45f,1.2f,0.012f,1.8f,0.08f,1.0f,4.0f, 0.25f,0.08f,1.0f,0.65f,1.3f,-0.03f,
+// 14 Cine Refined Fast
+ 1.4f,1.4f,40.0f,14.4f,4.0f,1.0f, 0.048f,0.3375f,2.8f,0.15f,0.65f,0.05f,0.05f,0.7f, 0.04f,0.15f,0.033f,1.2f, 0.002f,0.0f,0.0f,0.0f,0.01f, 0.06f,-0.04f,0.08f,0.06f, 0.16f,1.2f,0.003f,0.5f,0.02f,0.8f,1.0f, 0.12f,0.0f,0.45f,0.5f,0.9f,0.0f,
+// 15 Cine Refined
+ 2.0f,2.0f,40.0f,14.4f,4.0f,1.0f, 0.04f,0.3f,2.8f,0.135f,0.65f,0.05f,0.05f,0.7f, 0.1f,0.12f,0.015f,1.1f, 0.002f,0.0f,0.0f,0.0f,0.01f, 0.06f,-0.04f,0.06f,0.05f, 0.07f,1.1f,0.003f,0.5f,0.02f,0.8f,0.0f, 0.08f,0.0f,0.4f,0.5f,0.9f,0.01f,
+// 16 Cine Gentle LF
+ 1.8f,1.8f,47.0f,22.3f,4.0f,1.0f, 0.064f,0.3f,2.5f,0.15f,0.7f,0.0f,0.05f,0.7f, -0.06f,0.05f,0.033f,1.4f, 0.001f,0.0f,0.0f,0.0f,0.01f, 0.04f,-0.03f,0.04f,0.04f, 0.2f,1.4f,0.003f,0.4f,0.02f,0.8f,1.0f, 0.12f,-0.02f,0.55f,0.5f,0.9f,-0.02f,
+// 17 Cine Zoom
+ 2.8f,2.8f,50.0f,14.4f,4.0f,1.0f, 0.08f,0.4125f,2.4f,0.225f,0.6f,0.1f,0.05f,0.6f, 0.0f,0.05f,0.0165f,1.0f, 0.004f,0.0f,0.0f,0.0f,0.02f, 0.15f,-0.12f,0.1f,0.12f, 0.12f,1.0f,0.0054f,0.9f,0.02f,0.8f,1.0f, 0.12f,0.0f,0.35f,0.5f,0.8f,0.0f,
+// 18 Cine Studio Classic
+ 1.9f,1.9f,40.0f,14.4f,4.0f,1.0f, 0.048f,0.3375f,2.6f,0.15f,0.65f,0.05f,0.05f,0.7f, 0.06f,0.15f,0.0165f,1.0f, 0.004f,0.0f,0.0f,0.0f,0.01f, 0.1f,-0.06f,0.08f,0.08f, 0.1f,1.0f,0.0036f,0.7f,0.06f,0.9f,2.0f, 0.05f,0.0f,0.45f,0.5f,0.9f,0.0f,
+// 19 Cine Vintage LF
+ 2.0f,2.0f,50.0f,22.3f,2.0f,1.0f, 0.2f,0.825f,2.2f,0.375f,0.55f,0.2f,0.2f,0.6f, -0.12f,0.0f,0.077f,1.4f, 0.008f,0.0f,0.0f,0.0f,0.05f, 0.25f,-0.2f,0.25f,0.25f, 0.35f,1.4f,0.009f,1.2f,0.05f,0.9f,1.0f, 0.3f,0.0f,0.7f,0.55f,1.1f,-0.03f,
+// 20 Cine Rehoused Stills
+ 1.4f,1.4f,50.0f,21.6f,3.0f,1.0f, 0.2f,0.825f,2.2f,0.375f,0.55f,0.2f,0.15f,0.6f, -0.08f,0.0f,0.0825f,1.2f, 0.012f,0.0f,0.0f,0.0f,0.05f, 0.35f,-0.25f,0.35f,0.35f, 0.35f,1.2f,0.0075f,1.2f,0.04f,0.9f,4.0f, 0.3f,0.0f,0.75f,0.6f,1.15f,-0.03f,
+// 21 Ana Seventies
+ 2.8f,2.8f,50.0f,14.4f,2.0f,2.0f, 0.24f,1.05f,2.0f,0.45f,0.5f,0.1f,0.2f,0.6f, -0.12f,0.0f,0.066f,1.2f, 0.02f,0.0f,0.025f,0.018f,0.05f, 0.35f,-0.2f,0.3f,0.3f, 0.35f,1.2f,0.009f,1.2f,0.55f,1.2f,3.0f, 0.2f,0.0f,0.8f,0.55f,1.0f,-0.03f,
+// 22 Ana Controlled
+ 2.6f,2.8f,50.0f,14.4f,3.0f,2.0f, 0.12f,0.675f,2.3f,0.3f,0.55f,0.05f,0.1f,0.65f, -0.04f,0.05f,0.033f,1.1f, 0.014f,0.0f,0.016f,0.012f,0.03f, 0.2f,-0.12f,0.15f,0.15f, 0.2f,1.1f,0.006f,0.9f,0.35f,1.0f,3.0f, 0.1f,0.0f,0.6f,0.55f,0.95f,0.0f,
+// 23 Ana Modern
+ 2.3f,2.3f,50.0f,14.4f,4.0f,2.0f, 0.096f,0.6f,2.4f,0.2625f,0.6f,0.05f,0.1f,0.65f, -0.02f,0.08f,0.0275f,1.0f, 0.012f,0.0f,0.014f,0.01f,0.02f, 0.18f,-0.1f,0.12f,0.12f, 0.18f,1.1f,0.0054f,0.8f,0.4f,1.1f,3.0f, 0.12f,0.0f,0.55f,0.55f,0.95f,0.0f,
+// 24 Ana Eastern
+ 2.3f,2.3f,50.0f,14.4f,2.0f,2.0f, 0.28f,1.125f,2.0f,0.525f,0.5f,0.15f,0.25f,0.55f, -0.16f,0.0f,0.0825f,1.3f, 0.022f,-0.004f,0.03f,0.02f,0.08f, 0.4f,-0.3f,0.4f,0.4f, 0.42f,1.3f,0.0105f,1.4f,0.5f,1.0f,1.0f, 0.35f,0.05f,0.9f,0.55f,1.05f,-0.04f,
+// 25 Ana Round Front
+ 2.4f,2.8f,50.0f,14.4f,2.0f,2.0f, 0.28f,1.2f,2.0f,0.675f,0.45f,0.3f,0.45f,0.5f, -0.12f,0.0f,0.077f,1.2f, 0.026f,-0.004f,0.035f,0.025f,0.12f, 0.45f,-0.35f,0.4f,0.45f, 0.35f,1.2f,0.0105f,1.4f,0.6f,1.3f,3.0f, 0.2f,0.05f,1.0f,0.6f,1.1f,-0.03f,
+// 26 Ana Square Front
+ 2.4f,2.8f,50.0f,14.4f,2.0f,2.0f, 0.36f,1.5f,1.9f,0.825f,0.45f,0.35f,0.55f,0.5f, -0.18f,0.0f,0.099f,1.3f, 0.03f,-0.006f,0.04f,0.03f,0.18f, 0.55f,-0.45f,0.5f,0.5f, 0.45f,1.3f,0.0135f,1.6f,0.65f,1.3f,3.0f, 0.25f,0.06f,1.15f,0.6f,1.15f,-0.04f,
+// 27 Ana Organic
+ 2.3f,2.3f,50.0f,14.4f,4.0f,2.0f, 0.144f,0.7125f,2.3f,0.3375f,0.55f,0.15f,0.15f,0.6f, -0.08f,0.05f,0.044f,1.1f, 0.016f,0.0f,0.018f,0.015f,0.03f, 0.2f,-0.12f,0.18f,0.15f, 0.25f,1.1f,0.006f,0.9f,0.4f,1.0f,2.0f, 0.3f,0.02f,0.6f,0.55f,0.95f,-0.01f,
+// 28 Ana Precision
+ 1.9f,1.9f,50.0f,14.4f,4.0f,2.0f, 0.04f,0.3f,2.7f,0.1125f,0.65f,0.0f,0.05f,0.7f, 0.06f,0.15f,0.0165f,1.0f, 0.006f,0.0f,0.008f,0.006f,0.01f, 0.06f,-0.04f,0.05f,0.05f, 0.1f,1.0f,0.0024f,0.5f,0.25f,1.0f,3.0f, 0.05f,0.0f,0.4f,0.5f,0.85f,0.02f,
+// 29 Ana Character
+ 2.0f,2.0f,50.0f,14.4f,3.0f,2.0f, 0.16f,0.825f,2.2f,0.375f,0.55f,0.15f,0.2f,0.6f, -0.06f,0.05f,0.055f,1.2f, 0.02f,-0.003f,0.024f,0.02f,0.04f, 0.3f,-0.2f,0.25f,0.3f, 0.3f,1.2f,0.0075f,1.1f,0.6f,1.3f,3.0f, 0.12f,0.0f,0.7f,0.55f,1.0f,-0.02f,
+// 30 Ana Soft Lite
+ 2.2f,2.2f,50.0f,14.4f,3.0f,2.0f, 0.16f,0.75f,2.3f,0.375f,0.55f,0.1f,0.15f,0.6f, -0.08f,0.05f,0.055f,1.3f, 0.014f,0.0f,0.03f,0.008f,0.03f, 0.2f,-0.15f,0.2f,0.2f, 0.3f,1.3f,0.0066f,1.0f,0.35f,1.0f,2.0f, 0.1f,0.0f,0.6f,0.55f,1.0f,-0.02f,
+// 31 Still 50 Classic
+ 1.4f,1.4f,50.0f,21.6f,3.0f,1.0f, 0.16f,0.675f,2.2f,0.3f,0.55f,0.15f,0.1f,0.6f, -0.04f,0.05f,0.066f,1.0f, 0.01f,0.0f,0.0f,0.0f,0.03f, 0.3f,-0.2f,0.35f,0.3f, 0.28f,1.0f,0.006f,1.0f,0.03f,0.8f,4.0f, 0.25f,0.0f,0.85f,0.6f,1.1f,-0.02f,
+// 32 Still 55 Glow
+ 1.2f,1.2f,55.0f,21.6f,2.0f,1.0f, 0.32f,0.975f,2.0f,0.45f,0.5f,0.2f,0.15f,0.55f, -0.15f,0.0f,0.132f,1.2f, 0.012f,0.0f,0.0f,0.0f,0.04f, 0.35f,-0.25f,0.5f,0.45f, 0.5f,1.2f,0.009f,1.2f,0.03f,0.8f,4.0f, 0.35f,0.0f,1.1f,0.6f,1.3f,-0.05f,
+// 33 Still 35 Warm
+ 2.0f,2.0f,35.0f,21.6f,2.0f,1.0f, 0.144f,0.75f,2.2f,0.3375f,0.55f,0.2f,0.1f,0.6f, -0.05f,0.05f,0.044f,1.0f, 0.02f,0.0f,0.0f,0.0f,0.03f, 0.35f,-0.25f,0.25f,0.25f, 0.22f,1.0f,0.0075f,1.1f,0.03f,0.8f,4.0f, 0.75f,0.06f,0.8f,0.6f,1.0f,-0.02f,
+// 34 Still 85 Portrait
+ 1.2f,1.2f,85.0f,21.6f,3.0f,1.0f, 0.2f,0.6f,2.2f,0.2625f,0.55f,0.1f,0.1f,0.6f, -0.08f,0.08f,0.099f,1.4f, -0.006f,0.0f,0.0f,0.0f,0.02f, 0.2f,-0.2f,0.45f,0.4f, 0.4f,1.4f,0.006f,0.9f,0.03f,0.8f,1.0f, 0.2f,0.0f,0.95f,0.6f,1.2f,-0.04f,
+// 35 Still 50 Crisp
+ 1.4f,1.4f,50.0f,21.6f,3.0f,1.0f, 0.12f,0.6f,2.4f,0.2625f,0.55f,0.15f,0.1f,0.6f, 0.15f,0.3f,0.055f,0.9f, 0.012f,0.0f,0.0f,0.0f,0.02f, 0.3f,-0.25f,0.35f,0.35f, 0.18f,0.9f,0.0045f,0.9f,0.03f,0.8f,2.0f, 0.05f,0.0f,0.9f,0.6f,1.2f,0.0f,
+// 36 Still 85 Crisp
+ 1.4f,1.4f,85.0f,21.6f,3.0f,1.0f, 0.096f,0.45f,2.5f,0.225f,0.6f,0.1f,0.08f,0.6f, 0.14f,0.3f,0.055f,1.1f, -0.004f,0.0f,0.0f,0.0f,0.02f, 0.2f,-0.2f,0.4f,0.35f, 0.2f,1.1f,0.0045f,0.8f,0.03f,0.8f,2.0f, 0.05f,0.0f,0.8f,0.6f,1.1f,0.0f,
+// 37 Still 35 Wide Fast
+ 1.4f,1.4f,35.0f,21.6f,3.0f,1.0f, 0.144f,0.975f,2.3f,0.45f,0.5f,0.25f,0.15f,0.55f, 0.12f,0.25f,0.066f,1.0f, 0.022f,-0.01f,0.0f,0.0f,0.02f, 0.4f,-0.3f,0.4f,0.4f, 0.2f,1.0f,0.0054f,1.0f,0.03f,0.8f,2.0f, 0.04f,0.0f,1.05f,0.65f,1.2f,0.0f,
+// 38 Still 135 Tele
+ 2.8f,2.8f,135.0f,21.6f,3.0f,1.0f, 0.048f,0.225f,2.6f,0.09f,0.65f,0.0f,0.03f,0.7f, 0.12f,0.25f,0.0165f,1.3f, -0.008f,0.0f,0.0f,0.0f,0.01f, 0.12f,-0.25f,0.5f,0.3f, 0.12f,1.3f,0.0045f,0.7f,0.02f,0.8f,2.0f, 0.05f,0.0f,0.35f,0.5f,0.9f,0.02f,
+// 39 Still 50 Refined
+ 1.4f,1.4f,50.0f,21.6f,3.0f,1.0f, 0.096f,0.45f,2.6f,0.225f,0.6f,0.1f,0.08f,0.65f, 0.06f,0.2f,0.055f,1.2f, 0.008f,0.0f,0.0f,0.0f,0.01f, 0.15f,-0.12f,0.25f,0.2f, 0.22f,1.2f,0.0036f,0.7f,0.02f,0.8f,1.0f, 0.12f,0.0f,0.75f,0.55f,1.0f,0.0f,
+// 40 Still 35 Refined
+ 2.0f,2.0f,35.0f,21.6f,3.0f,1.0f, 0.064f,0.45f,2.5f,0.1875f,0.6f,0.1f,0.05f,0.65f, 0.1f,0.2f,0.0275f,1.0f, 0.012f,0.0f,0.0f,0.0f,0.01f, 0.15f,-0.1f,0.15f,0.15f, 0.12f,1.0f,0.0036f,0.7f,0.02f,0.8f,1.0f, 0.1f,0.0f,0.75f,0.6f,1.0f,0.01f,
+// 41 Still 50 Night
+ 0.95f,0.95f,50.0f,21.6f,3.0f,1.0f, 0.32f,1.05f,2.0f,0.525f,0.5f,0.25f,0.35f,0.5f, -0.12f,0.05f,0.143f,1.3f, 0.01f,0.0f,0.0f,0.0f,0.03f, 0.25f,-0.25f,0.55f,0.5f, 0.45f,1.3f,0.0075f,1.0f,0.03f,0.8f,1.0f, 0.2f,0.0f,1.3f,0.6f,1.35f,-0.05f,
+// 42 Still 28 Compact
+ 2.8f,2.8f,28.0f,21.6f,3.0f,1.0f, 0.08f,0.6f,2.4f,0.2625f,0.55f,0.1f,0.05f,0.6f, 0.08f,0.15f,0.0165f,1.0f, 0.02f,0.0f,0.0f,0.0f,0.02f, 0.3f,-0.2f,0.12f,0.15f, 0.12f,1.0f,0.0045f,0.8f,0.02f,0.8f,1.0f, 0.1f,0.0f,0.95f,0.75f,0.9f,0.01f,
+// 43 Still 58 Swirl
+ 2.0f,2.0f,58.0f,21.6f,2.0f,1.0f, 0.2f,1.125f,2.0f,1.05f,0.45f,0.75f,2.2f,0.45f, -0.12f,0.0f,0.066f,1.2f, 0.01f,0.0f,0.0f,0.0f,0.08f, 0.35f,-0.3f,0.35f,0.3f, 0.3f,1.2f,0.009f,1.4f,0.04f,0.8f,1.0f, 0.15f,0.04f,0.9f,0.65f,1.1f,-0.03f,
+// 44 Still 85 Swirl
+ 1.5f,1.5f,85.0f,21.6f,2.0f,1.0f, 0.28f,1.2f,2.0f,1.2f,0.42f,0.8f,2.6f,0.42f, -0.15f,0.0f,0.11f,1.3f, 0.004f,0.0f,0.0f,0.0f,0.08f, 0.3f,-0.3f,0.45f,0.4f, 0.4f,1.3f,0.009f,1.3f,0.04f,0.8f,1.0f, 0.2f,0.03f,1.1f,0.6f,1.15f,-0.04f,
+// 45 Still 85 Soft
+ 2.0f,2.0f,85.0f,21.6f,2.0f,1.0f, 0.28f,0.675f,2.2f,0.375f,0.55f,0.25f,0.3f,0.55f, -0.18f,0.0f,0.121f,1.5f, 0.0f,0.0f,0.0f,0.0f,0.06f, 0.2f,-0.2f,0.4f,0.35f, 0.45f,1.5f,0.009f,1.3f,0.03f,0.8f,1.0f, 0.25f,0.02f,0.8f,0.55f,1.1f,-0.05f,
+// 46 Still 50 Amber
+ 1.4f,1.4f,50.0f,21.6f,3.0f,1.0f, 0.2f,0.75f,2.2f,0.3375f,0.55f,0.15f,0.15f,0.6f, -0.06f,0.05f,0.0825f,1.1f, 0.01f,0.0f,0.0f,0.0f,0.04f, 0.3f,-0.2f,0.4f,0.35f, 0.35f,1.1f,0.0075f,1.2f,0.04f,0.8f,4.0f, 0.8f,0.05f,0.9f,0.6f,1.2f,-0.03f,
+// 47 Still 50 Neutral
+ 1.4f,1.4f,50.0f,21.6f,3.0f,1.0f, 0.2f,0.675f,2.3f,0.3f,0.55f,0.15f,0.1f,0.6f, -0.03f,0.1f,0.075f,1.0f, 0.012f,0.0f,0.0f,0.0f,0.02f, 0.3f,-0.2f,0.35f,0.25f, 0.25f,1.0f,0.0054f,0.9f,0.03f,0.8f,0.0f, 0.05f,0.0f,0.7f,0.6f,1.15f,-0.01f,
+// 48 Still 35 Neutral
+ 2.0f,2.0f,35.0f,21.6f,3.0f,1.0f, 0.096f,0.675f,2.3f,0.3f,0.55f,0.15f,0.08f,0.6f, 0.06f,0.12f,0.033f,1.0f, 0.018f,0.0f,0.0f,0.0f,0.02f, 0.35f,-0.2f,0.2f,0.2f, 0.15f,1.0f,0.0054f,0.9f,0.03f,0.8f,0.0f, 0.04f,0.0f,0.85f,0.65f,1.0f,0.0f,
+// 49 Still 50 Compact
+ 1.4f,1.4f,50.0f,21.6f,3.0f,1.0f, 0.176f,0.7125f,2.2f,0.3f,0.55f,0.15f,0.12f,0.6f, -0.12f,0.05f,0.09f,1.0f, 0.006f,0.0f,0.0f,0.0f,0.03f, 0.3f,-0.2f,0.35f,0.3f, 0.34f,1.0f,0.006f,1.0f,0.03f,0.8f,2.0f, 0.0f,0.02f,0.7f,0.6f,1.15f,-0.02f,
+// 50 Still 58 Silk
+ 1.2f,1.2f,58.0f,21.6f,3.0f,1.0f, 0.32f,0.9f,2.0f,0.4125f,0.5f,0.2f,0.2f,0.55f, -0.12f,0.0f,0.1375f,1.3f, 0.008f,0.0f,0.0f,0.0f,0.03f, 0.3f,-0.2f,0.5f,0.4f, 0.5f,1.3f,0.0084f,1.2f,0.03f,0.8f,4.0f, 0.35f,0.04f,1.1f,0.6f,1.3f,-0.05f,
+// 51 Still 85 Warm
+ 1.7f,1.7f,85.0f,21.6f,3.0f,1.0f, 0.16f,0.525f,2.3f,0.2625f,0.55f,0.1f,0.1f,0.6f, -0.06f,0.05f,0.077f,1.3f, -0.004f,0.0f,0.0f,0.0f,0.02f, 0.2f,-0.2f,0.35f,0.3f, 0.32f,1.3f,0.0066f,1.0f,0.03f,0.8f,1.0f, 0.35f,0.03f,0.8f,0.55f,1.1f,-0.03f,
+// 52 Still 85 Brass
+ 2.2f,2.2f,85.0f,21.6f,2.0f,1.0f, 0.12f,1.95f,2.6f,1.65f,0.38f,0.9f,3.0f,0.35f, -0.05f,0.3f,0.055f,1.2f, 0.0f,0.0f,0.0f,0.0f,0.05f, 0.25f,-0.3f,0.3f,0.3f, 0.3f,1.2f,0.012f,1.8f,0.04f,0.8f,1.0f, 0.25f,0.03f,1.2f,0.6f,1.0f,-0.03f,
+// 53 Still 100 Bubble
+ 2.8f,2.8f,100.0f,21.6f,2.0f,1.0f, 0.16f,0.825f,2.2f,0.6f,0.45f,0.35f,0.6f,0.5f, -0.15f,0.1f,0.099f,1.6f, -0.004f,0.0f,0.0f,0.0f,0.05f, 0.25f,-0.25f,0.45f,0.4f, 0.45f,1.6f,0.0105f,1.6f,0.03f,0.8f,1.0f, 0.2f,0.02f,0.9f,0.5f,0.8f,-0.04f,
+// 54 Still 50 Zebra
+ 1.8f,1.8f,50.0f,21.6f,2.0f,1.0f, 0.16f,0.825f,2.2f,0.375f,0.55f,0.25f,0.25f,0.55f, -0.08f,0.0f,0.055f,1.1f, 0.012f,0.0f,0.0f,0.0f,0.08f, 0.35f,-0.3f,0.35f,0.35f, 0.3f,1.1f,0.009f,1.3f,0.04f,0.8f,1.0f, 0.2f,0.04f,0.85f,0.6f,1.1f,-0.03f,
+// 55 Still 50 Modern Fast
+ 1.5f,1.5f,50.0f,21.6f,4.0f,1.0f, 0.16f,0.675f,2.2f,0.3375f,0.55f,0.15f,0.15f,0.55f, 0.02f,0.1f,0.088f,1.2f, 0.008f,0.0f,0.0f,0.0f,0.02f, 0.25f,-0.2f,0.4f,0.35f, 0.3f,1.2f,0.006f,0.9f,0.03f,0.8f,1.0f, 0.15f,0.0f,1.0f,0.6f,1.2f,-0.03f
+};
+
+// FILTER TABLE: 20 values per filter at strength "1". Column map:
+//  0 fine  1 retain  2 skin  3 halo  4 blF  5 blM  6 blB  7 thr(enc)  8 knee
+//  9 haze 10 shadow 11 energy 12 tw 13 tm 14 rad 15 stk 16 scol 17 spot 18 glint 19 hstr
+__CONSTANT__ float FILT_T[LL_NFILT * LL_FN] = {
+// 00 None
+ 0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.6f,0.15f,0.0f,0.0f,0.0f,0.0f,0.0f,1.0f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 01 Classic Black Mist
+ 0.25f,0.6f,0.0f,0.05f,0.35f,0.45f,0.3f,0.55f,0.15f,0.015f,0.7f,0.5f,0.05f,0.0f,1.0f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 02 Classic White Mist
+ 0.3f,0.5f,0.0f,0.08f,0.3f,0.5f,0.45f,0.45f,0.2f,0.06f,0.0f,0.4f,0.1f,0.0f,1.15f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 03 Silk Black
+ 0.45f,0.65f,0.2f,0.04f,0.2f,0.2f,0.08f,0.6f,0.15f,0.008f,0.8f,0.5f,0.03f,0.0f,0.9f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 04 Sparkle Glass
+ 0.25f,0.6f,0.0f,0.03f,0.3f,0.15f,0.05f,0.7f,0.1f,0.005f,0.5f,0.4f,0.0f,0.0f,0.8f,0.0f,0.0f,0.0f,0.6f,1.0f,
+// 05 Studio Portrait
+ 0.5f,0.75f,0.8f,0.05f,0.25f,0.25f,0.1f,0.6f,0.15f,0.01f,0.75f,0.5f,0.06f,0.02f,0.9f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 06 Black Fine Diffusion
+ 0.6f,0.7f,0.3f,0.03f,0.12f,0.1f,0.04f,0.65f,0.15f,0.006f,0.8f,0.5f,0.0f,0.0f,0.85f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 07 Sensor Fine Diffusion
+ 0.55f,0.75f,0.2f,0.02f,0.1f,0.06f,0.02f,0.7f,0.12f,0.004f,0.7f,0.5f,0.0f,0.0f,0.6f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 08 Dimple Soft
+ 0.2f,0.5f,0.0f,0.22f,0.3f,0.35f,0.1f,0.5f,0.2f,0.01f,0.3f,0.5f,0.02f,0.0f,1.1f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 09 Soft Contrast
+ 0.3f,0.55f,0.0f,0.15f,0.15f,0.2f,0.12f,0.5f,0.2f,0.03f,0.2f,0.5f,0.0f,0.0f,1.0f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 10 Pearl
+ 0.3f,0.6f,0.2f,0.06f,0.35f,0.4f,0.25f,0.55f,0.2f,0.025f,0.3f,0.5f,0.25f,0.35f,1.05f,0.0f,0.0f,0.0f,0.15f,1.0f,
+// 11 Black Pearl
+ 0.3f,0.6f,0.2f,0.05f,0.3f,0.35f,0.2f,0.58f,0.2f,0.012f,0.75f,0.5f,0.22f,0.3f,1.0f,0.0f,0.0f,0.0f,0.1f,1.0f,
+// 12 Bloom Glass
+ 0.12f,0.5f,0.0f,0.05f,0.4f,0.55f,0.4f,0.5f,0.2f,0.02f,0.4f,0.5f,0.05f,0.0f,1.2f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 13 Black Mist
+ 0.2f,0.6f,0.0f,0.04f,0.3f,0.4f,0.25f,0.56f,0.18f,0.012f,0.65f,0.5f,0.0f,0.0f,1.0f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 14 White Mist
+ 0.25f,0.5f,0.0f,0.06f,0.25f,0.4f,0.4f,0.45f,0.22f,0.05f,0.0f,0.4f,0.05f,0.0f,1.2f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 15 Clear Mist
+ 0.1f,0.6f,0.0f,0.02f,0.25f,0.25f,0.12f,0.6f,0.15f,0.006f,0.5f,0.5f,0.0f,0.0f,0.9f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 16 Radiant Edge
+ 0.3f,0.55f,0.0f,0.1f,0.5f,0.5f,0.2f,0.5f,0.15f,0.012f,0.45f,0.6f,0.08f,0.0f,1.0f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 17 Dream
+ 0.45f,0.4f,0.0f,0.25f,0.45f,0.6f,0.55f,0.4f,0.25f,0.06f,0.15f,0.4f,0.12f,0.05f,1.3f,0.0f,0.0f,0.0f,0.0f,1.0f,
+// 18 Center Spot
+ 0.5f,0.3f,0.0f,0.2f,0.3f,0.3f,0.15f,0.5f,0.2f,0.01f,0.3f,0.5f,0.0f,0.0f,1.0f,0.0f,0.0f,1.0f,0.0f,1.0f,
+// 19 Blue Streak
+ 0.0f,0.6f,0.0f,0.0f,0.1f,0.12f,0.05f,0.6f,0.15f,0.005f,0.6f,0.4f,0.0f,0.0f,1.0f,1.0f,3.0f,0.0f,0.0f,2.2f,
+// 20 Gold Streak
+ 0.0f,0.6f,0.0f,0.0f,0.1f,0.12f,0.05f,0.6f,0.15f,0.005f,0.6f,0.4f,0.1f,0.0f,1.0f,1.0f,4.0f,0.0f,0.0f,2.2f
+};
+
+// COATING TABLE: glare, flare, ghost, diffusion multipliers, warmth, flare/ghost tint RGB
+__CONSTANT__ float COAT_T[7 * LL_CN] = {
+ 0.55f,0.75f,0.55f,0.9f, 0.0f,  0.85f,0.75f,1.0f,   // 0 (unused: resolves to lens native)
+ 2.4f, 1.6f, 2.2f, 1.35f,0.35f, 1.0f, 0.78f,0.5f,   // 1 Uncoated
+ 1.6f, 1.3f, 1.6f, 1.15f,0.2f,  1.0f, 0.85f,0.62f,  // 2 Single Coated
+ 1.0f, 1.0f, 1.0f, 1.0f, 0.08f, 0.72f,1.0f, 0.62f,  // 3 Vintage Multi-Coated
+ 0.55f,0.75f,0.55f,0.9f, 0.0f,  0.85f,0.75f,1.0f,   // 4 Modern Multi-Coated
+ 3.0f, 1.35f,1.3f, 1.4f, 0.12f, 1.0f, 0.9f, 0.78f,  // 5 Low Contrast
+ 0.4f, 0.6f, 0.4f, 0.85f,-0.03f,0.7f, 0.92f,1.0f    // 6 High Transmission
+};
+
+__CONSTANT__ float AP_T[11] = { 0.0f, 0.0f, 1.2f, 1.4f, 2.0f, 2.8f, 4.0f, 5.6f, 8.0f, 11.0f, 16.0f };
+__CONSTANT__ float FL_T[13] = { 0.0f, 18.0f, 24.0f, 28.0f, 35.0f, 40.0f, 50.0f, 58.0f, 65.0f, 75.0f, 85.0f, 100.0f, 135.0f };
+__CONSTANT__ float SQ_T[6]  = { 0.0f, 1.0f, 1.33f, 1.5f, 1.8f, 2.0f };
+__CONSTANT__ float FS_T[6]  = { 0.0f, 0.22f, 0.38f, 0.62f, 1.0f, 1.55f };
+// Flare colour presets (linear RGB): neutral, warm, cool, blue, amber
+__CONSTANT__ float FC_T[15] = { 1.0f,1.0f,1.0f, 1.0f,0.78f,0.52f, 0.72f,0.86f,1.0f, 0.3f,0.55f,1.0f, 1.0f,0.6f,0.22f };
+
+// Sampling rings per quality (Fast, Balanced, Ultra). Radii in kernel units.
+__CONSTANT__ int   CORE_N[9]  = { 6, 0, 0,   6, 12, 0,   8, 12, 16 };
+__CONSTANT__ float CORE_R[9]  = { 1.0f, 0.0f, 0.0f,   0.9f, 1.9f, 0.0f,   0.75f, 1.6f, 2.5f };
+__CONSTANT__ int   MID_N[12]  = { 6, 10, 0, 0,   6, 10, 14, 0,   8, 12, 16, 20 };
+__CONSTANT__ float MID_R[12]  = { 0.4f, 0.85f, 0.0f, 0.0f,   0.3f, 0.62f, 0.95f, 0.0f,   0.22f, 0.45f, 0.7f, 0.95f };
+__CONSTANT__ int   BRD_N[12]  = { 6, 10, 0, 0,   8, 12, 16, 0,   8, 12, 16, 20 };
+__CONSTANT__ float BRD_R[12]  = { 0.33f, 0.75f, 0.0f, 0.0f,   0.28f, 0.58f, 0.9f, 0.0f,   0.2f, 0.42f, 0.64f, 0.88f };
+
+// -----------------------------------------------------------------------------
+//  TYPES
+// -----------------------------------------------------------------------------
+typedef struct { float x; float y; } LLv2;
+
+typedef struct {
+    int   lens, aperture, focal, coating, ftype, fstrength, quality, anaChar, flareCol, flareDir, autoComp;
+    float strength, fmix;
+    float softness, centerSharp, micro, edgeSoft, fieldCurv, sphAb, swirl;
+    float chroma, purple, distort, anaStrength;
+    float diffusion, diffRadius, threshold, glare, flareInt, flareLen, flareWidth, ghost;
+    float vig, vigRadius, vigSoft, cx, cy, zoom;
+    float tilt, prism, diffDir, asym;
+} LLui;
+
+typedef struct {
+    int   active, geomOn, quality;
+    // geometry
+    float k1, k2, kx, ky, mu, p1, p2, caR, caB, prism, zoom; int autoComp;
+    float cx, cy;
+    // spatial softness (U)
+    float sc, se, sp, fc, fcr, ast, sw, swr, sdiff, tilt, spot, asym, ovalY, sq;
+    // detail
+    float mic, crisp, sa, saR, loca, pf;
+    // light
+    float dif, difR, thrL, glare, ghost, streak, streakF, glint, stLen, stWidth; int stDir;
+    float3 lensTint, ghostTint, coatTint, filtStTint, filtTint;
+    float3 trans; int transOn;
+    float vigMech, vigR0, vigPow, vigNat, vigAy; int vigOn;
+    // filter
+    float fA, fFine, fRetain, fSkin, fHalo, fBlF, fBlM, fBlB, fThr, fKnee, fHaze, fShadow, fEnergy, fRad;
+    float bAx;
+} LLoptics;
+
+typedef struct {
+    int   w, h, q, geomId;
+    float D, U;
+    float px, py;                  // output pixel
+    float gx, gy, rx, ry, bx, by;  // per-channel source positions (px)
+    float erx, ery, etx, ety;      // radial / tangential unit vectors
+} LLctx;
+
+typedef struct { float3 core; float3 center; float3 fine; } LLcore;
+typedef struct { float3 mS; float3 mL; float3 hL; float3 hF; float3 hP; } LLmid;
+typedef struct { float3 avg; float3 inL; float3 bL; float3 inF; float3 bF; } LLbroad;
+typedef struct { float3 lng; float3 shrt; } LLstreak;
+
+// -----------------------------------------------------------------------------
+//  SCALAR / VECTOR HELPERS (explicit functions: portable across CUDA/OpenCL/Metal)
+// -----------------------------------------------------------------------------
+__DEVICE__ float llMin(float a, float b) { return a < b ? a : b; }
+__DEVICE__ float llMax(float a, float b) { return a > b ? a : b; }
+__DEVICE__ float llClamp(float x, float a, float b) { return llMin(llMax(x, a), b); }
+__DEVICE__ float llSat(float x) { return llClamp(x, 0.0f, 1.0f); }
+__DEVICE__ int   llClampI(int v, int a, int b) { return v < a ? a : (v > b ? b : v); }
+__DEVICE__ float llLerp(float a, float b, float t) { return a + (b - a) * t; }
+__DEVICE__ float llFract(float x) { return x - _floorf(x); }
+__DEVICE__ float llSmooth(float e0, float e1, float x)
+{
+    float t = llSat((x - e0) / llMax(e1 - e0, 1e-6f));
+    return t * t * (3.0f - 2.0f * t);
+}
+__DEVICE__ float llSqrt(float x) { return _sqrtf(llMax(x, 0.0f)); }
+__DEVICE__ float llPowPos(float x, float p) { return x > 1e-12f ? _powf(x, p) : 0.0f; }
+__DEVICE__ float llSoftLim(float x, float lim) { return x / (1.0f + _fabs(x) / lim); }
+
+__DEVICE__ float3 v3(float a, float b, float c) { return make_float3(a, b, c); }
+__DEVICE__ float3 v3s(float a) { return make_float3(a, a, a); }
+__DEVICE__ float3 v3add(float3 a, float3 b) { return make_float3(a.x + b.x, a.y + b.y, a.z + b.z); }
+__DEVICE__ float3 v3sub(float3 a, float3 b) { return make_float3(a.x - b.x, a.y - b.y, a.z - b.z); }
+__DEVICE__ float3 v3mul(float3 a, float3 b) { return make_float3(a.x * b.x, a.y * b.y, a.z * b.z); }
+__DEVICE__ float3 v3scale(float3 a, float s) { return make_float3(a.x * s, a.y * s, a.z * s); }
+__DEVICE__ float3 v3mad(float3 acc, float3 a, float s) { return make_float3(acc.x + a.x * s, acc.y + a.y * s, acc.z + a.z * s); }
+__DEVICE__ float3 v3lerp(float3 a, float3 b, float t) { return make_float3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t); }
+__DEVICE__ float3 v3max0(float3 a) { return make_float3(llMax(a.x, 0.0f), llMax(a.y, 0.0f), llMax(a.z, 0.0f)); }
+__DEVICE__ float  v3luma(float3 c) { return 0.2126f * c.x + 0.7152f * c.y + 0.0722f * c.z; }
+__DEVICE__ float3 v3normLuma(float3 c)
+{
+    float l = llMax(v3luma(c), 1e-4f);
+    return v3scale(c, 1.0f / l);
+}
+
+// Rec.709 Gamma 2.4 <-> linear. Negative values pass through linearly so the
+// round trip is exact in sign and never produces NaN under fast-math.
+// NaN / Inf guard. The explicit test can be optimised away under GPU fast
+// math, so the comparison chain is ordered to send NaN to 0 as well: every
+// comparison with NaN is false, which falls through to the final 0.
+__DEVICE__ float llSan(float v)
+{
+    if (v != v) return 0.0f;
+    return v >= -0.5f ? (v < 1.0e4f ? v : 1.0e4f) : (v < -0.5f ? -0.5f : 0.0f);
+}
+// Code values are capped at 1.25 (about 1.7 linear) for optical sampling: extreme
+// superwhites cannot flood sparse kernels. Untouched pixels keep their exact
+// original value through the delta composite at the end of transform().
+__DEVICE__ float llDec(float v) { return v > 0.0f ? _powf(llMin(v, 1.25f), 2.4f) : v; }
+__DEVICE__ float llEnc(float v) { return v > 0.0f ? _powf(v, 0.41666667f) : v; }
+__DEVICE__ float3 llDec3(float3 c) { return make_float3(llDec(c.x), llDec(c.y), llDec(c.z)); }
+__DEVICE__ float3 llEnc3(float3 c) { return make_float3(llEnc(c.x), llEnc(c.y), llEnc(c.z)); }
+
+// -----------------------------------------------------------------------------
+//  TEXTURE SAMPLING (all coordinates clamped: no black borders, no OOB reads)
+// -----------------------------------------------------------------------------
+__DEVICE__ float llBil(__TEXTURE__ t, int w, int h, float x, float y)
+{
+    x = llClamp(x, 0.0f, (float)(w - 1));
+    y = llClamp(y, 0.0f, (float)(h - 1));
+    float fx = _floorf(x), fy = _floorf(y);
+    float ax = x - fx, ay = y - fy;
+    int x0 = (int)fx, y0 = (int)fy;
+    int x1 = x0 + 1 < w ? x0 + 1 : w - 1;
+    int y1 = y0 + 1 < h ? y0 + 1 : h - 1;
+    float a = _tex2D(t, x0, y0), b = _tex2D(t, x1, y0);
+    float c = _tex2D(t, x0, y1), d = _tex2D(t, x1, y1);
+    float top = a + (b - a) * ax;
+    float bot = c + (d - c) * ax;
+    return top + (bot - top) * ay;
+}
+
+__DEVICE__ float llNear(__TEXTURE__ t, int w, int h, float x, float y)
+{
+    int ix = (int)_floorf(llClamp(x, 0.0f, (float)(w - 1)) + 0.5f);
+    int iy = (int)_floorf(llClamp(y, 0.0f, (float)(h - 1)) + 0.5f);
+    ix = llClampI(ix, 0, w - 1);
+    iy = llClampI(iy, 0, h - 1);
+    return _tex2D(t, ix, iy);
+}
+
+// RGB at one position, linear light.
+__DEVICE__ float3 llTapLin(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, int w, int h, float x, float y, int bil)
+{
+    float3 c;
+    if (bil) c = make_float3(llBil(tR, w, h, x, y), llBil(tG, w, h, x, y), llBil(tB, w, h, x, y));
+    else     c = make_float3(llNear(tR, w, h, x, y), llNear(tG, w, h, x, y), llNear(tB, w, h, x, y));
+    return llDec3(make_float3(llSan(c.x), llSan(c.y), llSan(c.z)));
+}
+
+// Per-channel positions (lateral CA / prism), common offset (ox, oy), linear light.
+__DEVICE__ float3 llTapCA(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, LLctx c, float ox, float oy, int bil)
+{
+    float3 v;
+    if (bil) v = make_float3(llBil(tR, c.w, c.h, c.rx + ox, c.ry + oy), llBil(tG, c.w, c.h, c.gx + ox, c.gy + oy), llBil(tB, c.w, c.h, c.bx + ox, c.by + oy));
+    else     v = make_float3(llNear(tR, c.w, c.h, c.rx + ox, c.ry + oy), llNear(tG, c.w, c.h, c.gx + ox, c.gy + oy), llNear(tB, c.w, c.h, c.bx + ox, c.by + oy));
+    return llDec3(make_float3(llSan(v.x), llSan(v.y), llSan(v.z)));
+}
+
+// Highlight extraction for scattering. Soft knee above threshold, gentle
+// near-clip expansion so clipped display-referred whites still scatter.
+// (Display-referred input cannot recover lost scene highlights: this is an
+// artistic estimate, documented as such.)
+__DEVICE__ float3 llHigh(float3 c, float thr, float knee)
+{
+    c = v3max0(c);
+    float m = llMax(c.x, llMax(c.y, c.z));
+    float v = 0.5f * m + 0.5f * v3luma(c);
+    float x = llMax(v - thr, 0.0f);
+    float s = x * x / (x + knee + 1e-6f);
+    float boost = 1.0f + 1.5f * llSmooth(0.85f, 1.0f, v);
+    float k = s * boost / llMax(v, 1e-4f);
+    k = llMin(k, 8.0f);
+    return v3scale(c, k);
+}
+
+// Annulus area weight helpers for ring sampling.
+__DEVICE__ float llRingLower(float rPrev, float rk, int k) { return k == 0 ? 0.5f * rk : 0.5f * (rPrev + rk); }
+__DEVICE__ float llRingUpper(float rk, float rNext, float lower, int last) { return last ? rk + (rk - lower) : 0.5f * (rk + rNext); }
+
+// -----------------------------------------------------------------------------
+//  PARAMETER RESOLVE
+// -----------------------------------------------------------------------------
+__DEVICE__ float lensV(int id, int i) { return LENS_T[id * LL_LN + i]; }
+__DEVICE__ float filtV(int id, int i) { return FILT_T[id * LL_FN + i]; }
+__DEVICE__ float coatV(int id, int i) { return COAT_T[id * LL_CN + i]; }
+
+// Neutral-centred offset: negative scales the profile value down to zero,
+// positive adds on top (so it also works on the Neutral Custom profile).
+__DEVICE__ float llOffset(float base, float s, float add) { return s < 0.0f ? base * (1.0f + s) : base + s * add; }
+
+// Aperture response relative to the profile's tuned aperture.
+//  s   = stops closed from wide open for the selected aperture
+//  s0  = stops closed from wide open for the tuned (Lens Default) aperture
+//  k   = physical exponent class (blur ~ N^-k/2 per stop pair), fl = residual floor
+__DEVICE__ float llApResp(float s, float s0, float k, float rate, float fl)
+{
+    float a = fl + (1.0f - fl) * _exp2f(-k * rate * s);
+    float b = fl + (1.0f - fl) * _exp2f(-k * rate * s0);
+    return llClamp(a / llMax(b, 1e-4f), 0.0f, 3.0f);
+}
+
+__DEVICE__ float3 llFlarePreset(int i)
+{
+    i = llClampI(i, 0, 4);
+    return v3normLuma(make_float3(FC_T[i * 3], FC_T[i * 3 + 1], FC_T[i * 3 + 2]));
+}
+
+__DEVICE__ LLoptics llResolve(LLui u)
+{
+    LLoptics o;
+    int   id = llClampI(u.lens, 0, LL_NLENS - 1);
+    float st = llClamp(u.strength, 0.0f, 2.0f);
+    float lensOn = id > 0 ? 1.0f : 0.0f;
+    o.quality = llClampI(u.quality, 0, 2);
+
+    float fmax = lensV(id, 0), fdef = lensV(id, 1), fnat = lensV(id, 2), fmt = lensV(id, 3);
+    int   coatN = llClampI((int)(lensV(id, 4) + 0.5f), 1, 6);
+    float sqL = lensV(id, 5);
+    float apr = lensV(id, 38);
+
+    // ---- aperture ----------------------------------------------------------
+    float N = fdef;
+    if (u.aperture == 1) N = fmax;
+    else if (u.aperture >= 2) N = llMax(AP_T[llClampI(u.aperture, 2, 10)], fmax);
+    float sAp = 2.0f * _log2f(N / fmax);
+    float s0  = 2.0f * _log2f(fdef / fmax);
+    sAp = llMax(sAp, 0.0f); s0 = llMax(s0, 0.0f);
+
+    // ---- focal length --------------------------------------------------------
+    float f = u.focal >= 1 ? FL_T[llClampI(u.focal, 1, 12)] : fnat;
+    float q = llClamp(fnat / f, 0.2f, 8.0f);
+    float lq = _logf(q);
+
+    // ---- coating -----------------------------------------------------------
+    int   cs = u.coating >= 1 ? llClampI(u.coating, 1, 6) : coatN;
+    // glare responds more than linearly to coating quality (each uncoated
+    // surface adds its own reflection), so the coating choice reads clearly
+    float rGl = _powf(coatV(cs, 0) / coatV(coatN, 0), 1.5f);
+    float rFl = coatV(cs, 1) / coatV(coatN, 1);
+    float rGh = coatV(cs, 2) / coatV(coatN, 2);
+    float rDf = coatV(cs, 3) / coatV(coatN, 3);
+    float dWarm = coatV(cs, 4) - coatV(coatN, 4);
+    o.coatTint  = v3normLuma(make_float3(coatV(cs, 5), coatV(cs, 6), coatV(cs, 7)));
+    o.ghostTint = o.coatTint;
+
+    // ---- spatial softness ----------------------------------------------------
+    float respSoft = llApResp(sAp, s0, 1.0f, apr, 0.3f);
+    float respEdge = llApResp(sAp, s0, 1.0f, apr, 0.35f);
+    float respFc   = llApResp(sAp, s0, 0.5f, apr, 0.2f);
+    float respSw   = llApResp(sAp, s0, 0.8f, apr, 0.1f);
+    float respSa   = llApResp(sAp, s0, 1.5f, apr, 0.03f);
+    float respLca  = llApResp(sAp, s0, 0.5f, apr, 0.2f);
+    float respPf   = llApResp(sAp, s0, 0.6f, apr, 0.25f);
+    float respDif  = llApResp(sAp, s0, 1.2f, apr, 0.2f);
+
+    o.sc  = lensV(id, 6) * st * respSoft;
+    o.se  = lensV(id, 7) * st * respEdge * _powf(q, 0.4f);
+    o.sp  = lensV(id, 8);
+    o.fc  = lensV(id, 9) * st * respFc * _powf(q, 0.3f);
+    o.fcr = lensV(id, 10);
+    o.ast = lensV(id, 11) * st;
+    o.sw  = lensV(id, 12) * st * respSw * _powf(q, 0.3f);
+    o.swr = lensV(id, 13);
+    o.sdiff = 0.23f * N / fmt * llMin(st, 1.0f) * lensOn;   // diffraction (U)
+
+    float mic = lensV(id, 14) * st;
+    if (mic < 0.0f) mic *= llApResp(sAp, s0, 1.0f, apr, 0.4f);
+    else            mic *= 1.0f + 0.1f * llClamp(sAp - s0, 0.0f, 3.0f);
+    o.crisp = lensV(id, 15) * st;
+    o.sa    = lensV(id, 16) * st * respSa;
+    o.saR   = lensV(id, 17);
+
+    // user detail offsets
+    float so = u.softness;
+    if (so < 0.0f) { o.sc *= 1.0f + so; o.se *= 1.0f + so; }
+    else           { o.sc += so * 0.6f; o.se += so * 0.8f; }
+    float cs2 = u.centerSharp;
+    if (cs2 > 0.0f) { o.sc *= 1.0f - cs2; o.crisp += cs2 * 0.6f; }
+    else            { o.sc += -cs2 * 1.0f; o.crisp *= 1.0f + cs2; }
+    o.mic = llClamp(mic + u.micro * 0.45f, -0.7f, 0.7f);
+    o.se  = llOffset(o.se, u.edgeSoft, 1.8f);
+    o.fc  = llOffset(o.fc, u.fieldCurv, 1.8f);
+    o.sa  = llClamp(llOffset(o.sa, u.sphAb, 0.25f), 0.0f, 0.45f);
+    o.sw  = llOffset(o.sw, u.swirl, 2.5f);
+    if (u.swirl > 0.0f) o.ast = llMax(o.ast, 0.6f * u.swirl);
+    o.ast = llClamp(o.ast, -0.8f, 1.2f);
+    o.crisp = llClamp(o.crisp, 0.0f, 1.0f);
+
+    // ---- anamorphic ----------------------------------------------------------
+    float sq = u.anaChar == 0 ? sqL : SQ_T[llClampI(u.anaChar, 1, 5)];
+    float anaMul = 1.0f + llClamp(u.anaStrength, -1.0f, 1.0f);
+    float kx, mu, stk;
+    if (sqL > 1.01f) {
+        float sc = (sq - 1.0f) / (sqL - 1.0f);
+        kx  = lensV(id, 20) * st * sc;
+        mu  = lensV(id, 21) * st * sc;
+        stk = lensV(id, 31) * st * sc;
+    } else {
+        float e = sq - 1.0f;
+        kx  = 0.018f * e;
+        mu  = 0.012f * e;
+        stk = 0.3f * e;
+    }
+    kx *= anaMul; mu *= anaMul; stk *= anaMul;
+    o.sq    = sq;
+    o.ovalY = sq > 1.001f ? _powf(sq, 0.5f * anaMul) : 1.0f;
+
+    // ---- distortion ------------------------------------------------------------
+    float k1 = lensV(id, 18) * st, k2 = lensV(id, 19) * st;
+    k1 += (q > 1.0f ? 0.025f * lq : 0.012f * lq) * llMin(st, 1.0f) * lensOn;
+    float dec = lensV(id, 22) * st;
+    float ds = u.distort;
+    if (ds >= 0.0f) k1 += ds * 0.08f;
+    else if (ds >= -0.5f) { float m = 1.0f + 2.0f * ds; k1 *= m; k2 *= m; kx *= m; mu *= m; }
+    else { k1 = (ds + 0.5f) * 0.12f; k2 = 0.0f; kx = 0.0f; mu = 0.0f; }
+    o.k1 = k1; o.k2 = k2; o.kx = kx; o.ky = 0.3f * kx; o.mu = mu;
+    o.asym = llClamp(dec * 0.3f + u.asym, -1.5f, 1.5f);
+    o.p1 = dec * 0.004f + u.asym * 0.006f;
+    o.p2 = dec * 0.002f;
+
+    // ---- chromatic -------------------------------------------------------------
+    float caScale = _powf(q, 0.5f);
+    float caR = lensV(id, 23) * st * caScale;
+    float caB = lensV(id, 24) * st * caScale;
+    float loca = lensV(id, 25) * st * respLca;
+    float ch = u.chroma;
+    if (ch < 0.0f) { caR *= 1.0f + ch; caB *= 1.0f + ch; loca *= 1.0f + ch; }
+    else { caR = caR * (1.0f + ch) + ch * 0.5f; caB = caB * (1.0f + ch) - ch * 0.4f; loca += ch * 0.5f; }
+    o.caR = caR; o.caB = caB; o.loca = llClamp(loca, 0.0f, 1.2f);
+    o.prism = u.prism * 2.0f;
+    o.pf = llClamp(llOffset(lensV(id, 26) * st * respPf, u.purple, 0.8f), 0.0f, 1.6f);
+
+    // ---- light: diffusion, glare, flare, ghosts ------------------------------------
+    float rMul = _exp2f(u.diffRadius * 1.3f);
+    o.dif  = llClamp(llOffset(lensV(id, 27) * st * respDif * rDf, u.diffusion, 0.6f), 0.0f, 1.5f);
+    o.difR = lensV(id, 28) * rMul;
+    float thrEnc = llClamp(0.72f + lensV(id, 39) * st + u.threshold * 0.25f, 0.3f, 0.98f);
+    o.thrL = llDec(thrEnc);
+    o.glare = llClamp(llOffset(lensV(id, 29) * st * rGl, u.glare, 0.03f), 0.0f, 0.1f);
+    o.ghost = u.ghost * (0.4f + 0.4f * lensV(id, 30)) * rGh;
+
+    float fi = u.flareInt;
+    stk = fi < 0.0f ? stk * (1.0f + fi) : stk + fi * 0.7f;
+    o.streak = llClamp(stk * rFl, 0.0f, 2.0f);
+    int dir = u.flareDir;
+    if (dir == 0) dir = sq > 1.01f ? 1 : 3;
+    o.stDir = dir;
+    o.stLen = lensV(id, 32) * _exp2f(u.flareLen * 1.5f) * (0.8f + 0.2f * sq);
+    o.stWidth = _exp2f(u.flareWidth * 1.5f);
+    if (u.flareCol >= 1) o.lensTint = llFlarePreset(u.flareCol - 1);
+    else if (u.coating >= 1) o.lensTint = o.coatTint;
+    else o.lensTint = llFlarePreset((int)(lensV(id, 33) + 0.5f));
+
+    // ---- spectral transmission (very subtle, luminance-normalised) -----------------
+    float trw = lensV(id, 34) * st + dWarm * llMin(st, 1.0f) * lensOn;
+    float trg = lensV(id, 35) * st;
+    o.trans = v3normLuma(make_float3(1.0f + 0.035f * trw - 0.006f * trg, 1.0f + 0.012f * trg, 1.0f - 0.055f * trw - 0.006f * trg));
+    o.transOn = (_fabs(trw) > 1e-4f || _fabs(trg) > 1e-4f) ? 1 : 0;
+
+    // ---- vignetting -------------------------------------------------------------
+    float mech = llMax(0.0f, 1.0f - sAp / 2.3f) / llMax(0.15f, 1.0f - s0 / 2.3f);
+    float vm = lensV(id, 36) * st * llMin(mech, 2.0f);
+    float pup = lensV(id, 37) * st;
+    float natT = pup * fmt / f;
+    float vs = u.vig;
+    if (vs < 0.0f) { vm *= 1.0f + vs; natT *= llSqrt(1.0f + vs); }
+    else vm += vs * 1.2f;
+    o.vigMech = vm; o.vigNat = natT;
+    o.vigR0  = llClamp(0.38f + 0.3f * u.vigRadius, 0.0f, 0.92f);
+    o.vigPow = 1.7f * _exp2f(-u.vigSoft * 1.2f);
+    o.vigAy  = 1.0f + 0.12f * (sq - 1.0f);
+    o.vigOn  = (vm > 1e-4f || natT > 1e-4f) ? 1 : 0;
+
+    // ---- creative -----------------------------------------------------------------
+    o.tilt = u.tilt * 9.0f;
+    o.cx = u.cx * 0.5f; o.cy = u.cy * 0.5f;
+    o.zoom = u.zoom; o.autoComp = u.autoComp;
+
+    // ---- physical filter --------------------------------------------------------
+    int ft = llClampI(u.ftype, 0, LL_NFILT - 1);
+    float a = FS_T[llClampI(u.fstrength, 0, 5)];
+    o.fA = ft > 0 ? a * llClamp(u.fmix, 0.0f, 1.0f) : 0.0f;
+    o.fFine   = filtV(ft, 0);
+    o.fRetain = filtV(ft, 1);
+    o.fSkin   = filtV(ft, 2);
+    o.fHalo   = filtV(ft, 3);
+    o.fBlF    = filtV(ft, 4);
+    o.fBlM    = filtV(ft, 5);
+    o.fBlB    = filtV(ft, 6);
+    o.fThr    = llDec(llClamp(filtV(ft, 7) - 0.05f * (a - 1.0f) + u.threshold * 0.25f, 0.25f, 0.98f));
+    o.fKnee   = filtV(ft, 8);
+    o.fHaze   = filtV(ft, 9);
+    o.fShadow = filtV(ft, 10);
+    o.fEnergy = filtV(ft, 11);
+    float tw = filtV(ft, 12), tm = filtV(ft, 13);
+    o.filtTint = v3normLuma(make_float3(1.0f + 0.10f * tw + 0.05f * tm, 1.0f - 0.06f * tm, 1.0f - 0.12f * tw + 0.06f * tm));
+    o.fRad    = filtV(ft, 14) * (0.85f + 0.15f * llMin(a, 1.6f)) * rMul;
+    o.streakF = filtV(ft, 15) * o.fA;
+    o.filtStTint = llFlarePreset((int)(filtV(ft, 16) + 0.5f));
+    o.spot    = filtV(ft, 17) * o.fA * 6.0f;
+    o.glint   = filtV(ft, 18) * o.fA;
+    float ax  = llMax(1.0f + 0.35f * (sq - 1.0f) * anaMul, o.fA > 0.0f ? filtV(ft, 19) : 1.0f);
+    o.bAx     = llClamp(ax * _exp2f(u.diffDir * 1.2f), 0.25f, 6.0f);
+
+    // ---- activity ---------------------------------------------------------------
+    o.geomOn = (_fabs(o.k1) + _fabs(o.k2) + _fabs(o.kx) + _fabs(o.mu) + _fabs(o.p1) + _fabs(o.p2)
+              + _fabs(o.caR) + _fabs(o.caB) + o.prism > 1e-6f || o.zoom > 1e-4f) ? 1 : 0;
+    float any = o.sc + o.se + o.fc + o.sw + o.sdiff + o.tilt + o.spot + o.crisp + _fabs(o.mic) + o.sa
+              + o.loca + o.pf + o.dif + o.glare + o.ghost + o.streak + o.streakF + o.glint
+              + o.fA * (o.fFine + o.fHalo + o.fBlF + o.fBlM + o.fBlB + o.fHaze);
+    o.active = (any > 1e-6f || o.geomOn || o.vigOn || o.transOn) ? 1 : 0;
+    return o;
+}
+
+// -----------------------------------------------------------------------------
+//  GEOMETRY
+// -----------------------------------------------------------------------------
+// Inverse mapping: normalised output position -> normalised source position.
+// Radial (k1, k2: barrel/pincushion/mustache), cylindrical anamorphic bow
+// (kx, ky), anamorphic edge stretch / mumps (mu), Brown decentering (p1, p2).
+__DEVICE__ LLv2 llMap(LLoptics o, float x, float y)
+{
+    float r2 = x * x + y * y;
+    float rad = 1.0f + o.k1 * r2 + o.k2 * r2 * r2;
+    LLv2 m;
+    m.x = x * (rad + o.kx * y * y - o.mu * x * x) + 2.0f * o.p1 * x * y + o.p2 * (r2 + 2.0f * x * x);
+    m.y = y * (rad + o.ky * x * x) + o.p1 * (r2 + 2.0f * y * y) + 2.0f * o.p2 * x * y;
+    return m;
+}
+
+// Conservative automatic edge compensation: the smallest crop that keeps every
+// boundary sample (corners + edge points, all channels) inside the source.
+__DEVICE__ float llCompScale(LLoptics o, float D, float U, float cxp, float cyp, int w, int h)
+{
+    float s = 1.0f;
+    float W1 = (float)(w - 1), H1 = (float)(h - 1);
+    for (int i = 0; i < 16; i++) {
+        int side = i / 4;
+        float t = (float)(i % 4) * 0.25f;
+        float px, py;
+        if (side == 0)      { px = t * W1;          py = 0.0f; }
+        else if (side == 1) { px = W1;              py = t * H1; }
+        else if (side == 2) { px = (1.0f - t) * W1; py = H1; }
+        else                { px = 0.0f;            py = (1.0f - t) * H1; }
+        float nx = (px - cxp) / D, ny = (py - cyp) / D;
+        LLv2 m = llMap(o, nx, ny);
+        float r2 = nx * nx + ny * ny;
+        float ca = 1.0f + llMax(0.0f, llMax(o.caR, o.caB)) * 1e-3f * r2;
+        float mx = m.x * ca * D, my = m.y * ca * D;
+        float pr = o.prism * U * (0.7f + 0.3f * r2);
+        mx += mx >= 0.0f ? pr : -pr;
+        if (mx > 1e-3f)       s = llMin(s, (W1 - cxp) / mx);
+        else if (mx < -1e-3f) s = llMin(s, cxp / (-mx));
+        if (my > 1e-3f)       s = llMin(s, (H1 - cyp) / my);
+        else if (my < -1e-3f) s = llMin(s, cyp / (-my));
+    }
+    return llClamp(s, 0.5f, 1.0f);
+}
+
+// -----------------------------------------------------------------------------
+//  VIGNETTING (linear light): natural cos^4 field falloff with pupil factor +
+//  mechanical (cat's-eye) falloff that disappears when stopping down.
+// -----------------------------------------------------------------------------
+__DEVICE__ float llVignette(LLoptics o, float nx, float ny)
+{
+    float rv = llSqrt(nx * nx + (ny * o.vigAy) * (ny * o.vigAy));
+    float t = rv * o.vigNat;
+    float nat = 1.0f + t * t;
+    float stops = 2.0f * _log2f(nat);
+    float m = llSat((rv - o.vigR0) / llMax(1.08f - o.vigR0, 0.05f));
+    stops += o.vigMech * llPowPos(m, o.vigPow);
+    stops = stops / (1.0f + stops / 3.0f);   // soft cap ~3 stops: no crushed corners
+    return _exp2f(-stops);
+}
+
+// -----------------------------------------------------------------------------
+//  ENGINE 1: CORE PSF (spatially varying, anisotropic, per-channel CA taps)
+// -----------------------------------------------------------------------------
+__DEVICE__ LLcore llCoreEngine(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, LLctx c,
+                               float sR, float sT, float oxs, float oys, int wantFine, float fineR)
+{
+    LLcore co;
+    float3 C;
+    if (c.geomId) C = llTapLin(tR, tG, tB, c.w, c.h, c.px, c.py, 0);
+    else          C = llTapCA(tR, tG, tB, c, 0.0f, 0.0f, 1);
+    co.center = C; co.core = C; co.fine = C;
+
+    float smax = llMax(sR, sT) * llMax(oxs, oys);
+    float smin = llMin(sR, sT) * llMin(oxs, oys);
+    if (smax >= 0.2f) {
+        int qi = (c.q == 0 || smax < 1.0f) ? 0 : c.q;
+        int base = qi * 3;
+        float r0 = CORE_R[base];
+        float wc = qi == 0 ? 0.4f : 0.5f * (0.5f * r0) * (0.5f * r0);
+        float3 acc = v3scale(C, wc);
+        float wsum = wc;
+        for (int k = 0; k < 3; k++) {
+            int n = CORE_N[base + k];
+            if (n == 0) break;
+            float rk = CORE_R[base + k];
+            int last = (k == 2) ? 1 : (CORE_N[base + k + 1] == 0 ? 1 : 0);
+            float lower = llRingLower(k > 0 ? CORE_R[base + k - 1] : 0.0f, rk, k);
+            float upper = llRingUpper(rk, last ? 0.0f : CORE_R[base + k + 1], lower, last);
+            float wt = qi == 0 ? 0.1f : _expf(-0.5f * rk * rk) * rk * (upper - lower) / (float)n;
+            int bil = (rk * smin < 2.5f) ? 1 : 0;
+            float dt = LL_TWO_PI / (float)n;
+            float th = (k & 1) ? 0.5f * dt : 0.0f;
+            float ca = _cosf(th), sa = _sinf(th);
+            float cd = _cosf(dt), sd = _sinf(dt);
+            for (int j = 0; j < n; j++) {
+                float a = ca * rk, b = sa * rk;
+                float ox = (c.erx * a * sR + c.etx * b * sT) * oxs;
+                float oy = (c.ery * a * sR + c.ety * b * sT) * oys;
+                float3 v = c.geomId ? llTapLin(tR, tG, tB, c.w, c.h, c.px + ox, c.py + oy, bil)
+                                    : llTapCA(tR, tG, tB, c, ox, oy, bil);
+                acc = v3mad(acc, v, wt);
+                wsum += wt;
+                float nca = ca * cd - sa * sd;
+                sa = sa * cd + ca * sd; ca = nca;
+            }
+        }
+        co.core = v3scale(acc, 1.0f / wsum);
+    }
+
+    if (wantFine) {
+        int n = c.q == 0 ? 4 : 6;
+        float dt = LL_TWO_PI / (float)n;
+        float3 acc = v3s(0.0f);
+        for (int j = 0; j < n; j++) {
+            float th = 0.3f + dt * (float)j;
+            float ox = _cosf(th) * fineR, oy = _sinf(th) * fineR;
+            float3 v = c.geomId ? llTapLin(tR, tG, tB, c.w, c.h, c.px + ox, c.py + oy, 1)
+                                : llTapCA(tR, tG, tB, c, ox, oy, 1);
+            acc = v3add(acc, v);
+        }
+        co.fine = v3scale(acc, 1.0f / (float)n);
+    }
+    return co;
+}
+
+// -----------------------------------------------------------------------------
+//  ENGINE 2: MID GATHER (deterministic rings; microcontrast reference, SA halo,
+//  fine highlight scatter, purple-fringe source)
+// -----------------------------------------------------------------------------
+__DEVICE__ LLmid llMidEngine(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, LLctx c, float R, float3 C,
+                             float thrL, float kneeL, float thrF, float kneeF, float thrP, int wantL, int wantF, int wantP)
+{
+    LLmid mo;
+    int base = c.q * 4;
+    float sS = 0.32f, sL = 0.62f;
+    float r0 = MID_R[base];
+    float wc = 0.5f * (0.5f * r0) * (0.5f * r0);
+    float3 aS = v3scale(C, wc), aL = v3scale(C, wc);
+    float3 hL = wantL ? v3scale(llHigh(C, thrL, kneeL), wc) : v3s(0.0f);
+    float3 hF = wantF ? v3scale(llHigh(C, thrF, kneeF), wc) : v3s(0.0f);
+    float3 hP = v3s(0.0f);
+    float wS = wc, wL = wc, wP = 0.0f;
+    int bil = R < 6.0f ? 1 : 0;
+    for (int k = 0; k < 4; k++) {
+        int n = MID_N[base + k];
+        if (n == 0) break;
+        float rk = MID_R[base + k];
+        int last = (k == 3) ? 1 : (MID_N[base + k + 1] == 0 ? 1 : 0);
+        float lower = llRingLower(k > 0 ? MID_R[base + k - 1] : 0.0f, rk, k);
+        float upper = llRingUpper(rk, last ? 0.0f : MID_R[base + k + 1], lower, last);
+        float area = rk * (upper - lower) / (float)n;
+        float gS = _expf(-rk * rk / (2.0f * sS * sS)) * area;
+        float gL = _expf(-rk * rk / (2.0f * sL * sL)) * area;
+        float dt = LL_TWO_PI / (float)n;
+        float th = (k & 1) ? 0.5f * dt : 0.0f;
+        float ca = _cosf(th), sa = _sinf(th);
+        float cd = _cosf(dt), sd = _sinf(dt);
+        for (int j = 0; j < n; j++) {
+            float3 v = llTapLin(tR, tG, tB, c.w, c.h, c.gx + ca * rk * R, c.gy + sa * rk * R, bil);
+            aS = v3mad(aS, v, gS); aL = v3mad(aL, v, gL);
+            if (wantL) hL = v3mad(hL, llHigh(v, thrL, kneeL), gL);
+            if (wantF) hF = v3mad(hF, llHigh(v, thrF, kneeF), gL);
+            if (wantP) hP = v3mad(hP, llHigh(v, thrP, 0.05f), gS);
+            float nca = ca * cd - sa * sd;
+            sa = sa * cd + ca * sd; ca = nca;
+        }
+        wS += gS * (float)n; wL += gL * (float)n; wP += gS * (float)n;
+    }
+    mo.mS = v3scale(aS, 1.0f / wS);
+    mo.mL = v3scale(aL, 1.0f / wL);
+    mo.hL = v3scale(hL, 1.0f / wL);
+    mo.hF = v3scale(hF, 1.0f / wL);
+    mo.hP = v3scale(hP, 1.0f / llMax(wP, 1e-6f));
+    return mo;
+}
+
+// -----------------------------------------------------------------------------
+//  ENGINE 3: BROAD GATHER (deterministic double-density rings; elliptical)
+// -----------------------------------------------------------------------------
+__DEVICE__ LLbroad llBroadEngine(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, LLctx c, float R, float3 C,
+                                 float sigL, float sigF, float thrL, float kneeL, float thrF, float kneeF,
+                                 int wantL, int wantF, float ax)
+{
+    LLbroad bo;
+    int base = c.q * 4;
+    float sAvg = 0.55f;
+    float sInL = 0.5f * sigL, sInF = 0.5f * sigF;
+    float r0 = BRD_R[base];
+    float wc = 0.5f * (0.5f * r0) * (0.5f * r0);
+    float3 hC_L = wantL ? llHigh(C, thrL, kneeL) : v3s(0.0f);
+    float3 hC_F = wantF ? llHigh(C, thrF, kneeF) : v3s(0.0f);
+    float3 aA = v3scale(C, wc), iL = v3scale(hC_L, wc), bL = v3scale(hC_L, wc), iF = v3scale(hC_F, wc), bF = v3scale(hC_F, wc);
+    float wA = wc, wiL = wc, wbL = wc, wiF = wc, wbF = wc;
+    float sx = llSqrt(ax), sy = 1.0f / llMax(llSqrt(ax), 1e-3f);
+    for (int k = 0; k < 4; k++) {
+        int n = BRD_N[base + k];
+        if (n == 0) break;
+        float rk = BRD_R[base + k];
+        int last = (k == 3) ? 1 : (BRD_N[base + k + 1] == 0 ? 1 : 0);
+        float lower = llRingLower(k > 0 ? BRD_R[base + k - 1] : 0.0f, rk, k);
+        float upper = llRingUpper(rk, last ? 0.0f : BRD_R[base + k + 1], lower, last);
+        float area = rk * (upper - lower) / (float)n;
+        float gA  = _expf(-rk * rk / (2.0f * sAvg * sAvg)) * area;
+        float giL = _expf(-rk * rk / (2.0f * sInL * sInL)) * area;
+        float gbL = _expf(-rk * rk / (2.0f * sigL * sigL)) * area;
+        float giF = _expf(-rk * rk / (2.0f * sInF * sInF)) * area;
+        float gbF = _expf(-rk * rk / (2.0f * sigF * sigF)) * area;
+        // 2n samples per ring at half-step spacing, each read once (RGB).
+        // Even samples sit a quarter annulus inside the ring radius, odd ones a
+        // quarter outside, so angular AND radial coverage double at no extra
+        // read cost (no petals, no concentric banding).
+        // Pinpoint gate (translation invariant): a highlight sample feeds the
+        // scatter only if a same-radius neighbour (two samples away) is also
+        // bright, i.e. the source is at least one sub-ring spacing wide.
+        // Smaller points are dropped; larger ones render continuously. Samples
+        // are processed two steps behind the read so both neighbours are known;
+        // the first four close the ring.
+        int m2 = 2 * n;
+        float dt = LL_TWO_PI / (float)m2;
+        float th = (k & 1) ? 0.5f * dt : 0.0f;
+        float ca = _cosf(th), sa = _sinf(th);
+        float cd = _cosf(dt), sd = _sinf(dt);
+        float hgA = 0.5f * gA, hiL = 0.5f * giL, hbL = 0.5f * gbL, hiF = 0.5f * giF, hbF = 0.5f * gbF;
+        int wantH = (wantL || wantF) ? 1 : 0;
+        float dA = 0.25f * (upper - lower);
+        float3 s0 = v3s(0.0f), s1 = v3s(0.0f), q1 = v3s(0.0f), q2 = v3s(0.0f);
+        float s2g = 0.0f, s3g = 0.0f, g3 = 0.0f, g4 = 0.0f;
+#define LL_BRD_ACC(SMP, NA, NB) { \
+            float gt_ = llSat(llMin(NA, NB) / llMax((SMP).y, 1e-4f)); gt_ *= gt_; \
+            if (wantL) { float3 hv_ = v3scale(llHigh(SMP, thrL, kneeL), gt_); iL = v3mad(iL, hv_, hiL); bL = v3mad(bL, hv_, hbL); } \
+            if (wantF) { float3 hv_ = v3scale(llHigh(SMP, thrF, kneeF), gt_); iF = v3mad(iF, hv_, hiF); bF = v3mad(bF, hv_, hbF); } }
+        for (int j = 0; j < m2; j++) {
+            float rr = (rk + ((j & 1) ? dA : -dA)) * R;
+            float3 v = llTapLin(tR, tG, tB, c.w, c.h, c.gx + ca * rr * sx, c.gy + sa * rr * sy, 0);
+            aA = v3mad(aA, v, hgA);
+            if (wantH) {
+                if (j == 0) s0 = v; else if (j == 1) s1 = v; else if (j == 2) s2g = v.y; else if (j == 3) s3g = v.y;
+                if (j >= 4) LL_BRD_ACC(q2, g4, v.y)   // sample j-2
+                g4 = g3; g3 = q2.y; q2 = q1; q1 = v;
+            }
+            float nca = ca * cd - sa * sd;
+            sa = sa * cd + ca * sd; ca = nca;
+        }
+        if (wantH) {
+            LL_BRD_ACC(q2, g4, s0.y)    // sample m2-2
+            LL_BRD_ACC(q1, g3, s1.y)    // sample m2-1
+            LL_BRD_ACC(s0, q2.y, s2g)   // sample 0
+            LL_BRD_ACC(s1, q1.y, s3g)   // sample 1
+        }
+#undef LL_BRD_ACC
+        float fn = (float)n;
+        wA += gA * fn; wiL += giL * fn; wbL += gbL * fn; wiF += giF * fn; wbF += gbF * fn;
+    }
+    bo.avg = v3scale(aA, 1.0f / wA);
+    bo.inL = v3scale(iL, 1.0f / wiL);
+    bo.bL  = v3scale(bL, 1.0f / wbL);
+    bo.inF = v3scale(iF, 1.0f / wiF);
+    bo.bF  = v3scale(bF, 1.0f / wbF);
+    return bo;
+}
+
+// -----------------------------------------------------------------------------
+//  ENGINE 4: GLOBAL FRAME MEAN (fixed grid, identical for every pixel)
+// -----------------------------------------------------------------------------
+__DEVICE__ float3 llGlobalMean(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, int w, int h, int q)
+{
+    int nx = q == 0 ? 4 : (q == 1 ? 6 : 8);
+    int ny = q == 0 ? 3 : (q == 1 ? 4 : 6);
+    float3 acc = v3s(0.0f);
+    for (int j = 0; j < ny; j++) {
+        for (int i = 0; i < nx; i++) {
+            float x = ((float)i + 0.5f) / (float)nx * (float)(w - 1);
+            float y = ((float)j + 0.5f) / (float)ny * (float)(h - 1);
+            acc = v3add(acc, llTapLin(tR, tG, tB, w, h, x, y, 1));
+        }
+    }
+    return v3max0(v3scale(acc, 1.0f / (float)(nx * ny)));
+}
+
+// -----------------------------------------------------------------------------
+//  ENGINE 5: DIRECTIONAL STREAK (anisotropic 1D gather, stratified spacing)
+//  Returns a long (flare length) and a short (glint) response from one gather.
+// -----------------------------------------------------------------------------
+__DEVICE__ LLstreak llStreakEngine(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, LLctx c,
+                                   float dx, float dy, float L, float Wp, float Ls, float thr, float knee)
+{
+    // Deterministic, pixel-relative offsets (a moving light keeps exactly the
+    // same streak: nothing twinkles). Each stratum is read at two points so the
+    // effective spacing is half the stratum width; strata are dense near the
+    // source and widen with distance where the streak is faint. The perpendicular
+    // offsets alternate +/- Wp to give the streak its width.
+    LLstreak so;
+    int ns = c.q == 0 ? 16 : (c.q == 1 ? 32 : 48);
+    float lam = 0.3f * L;
+    float3 aL = v3s(0.0f), aS = v3s(0.0f);
+    float inv = 1.0f / (float)ns;
+    for (int i = 0; i < ns; i++) {
+        float u0 = (float)i * inv, u1 = (float)(i + 1) * inv;
+        float d0 = L * llPowPos(u0, 1.3f), d1 = L * _powf(u1, 1.3f);
+        float wid = d1 - d0;
+        float da = d0 + 0.25f * wid, db = d0 + 0.75f * wid;
+        float va = (i & 1) ? Wp : -Wp;
+        float vb = -va * 0.5f;
+        float wla = _expf(-da / lam) * 0.5f * wid, wlb = _expf(-db / lam) * 0.5f * wid;
+        float wsa = _expf(-da / Ls) * 0.5f * wid,  wsb = _expf(-db / Ls) * 0.5f * wid;
+        float3 ha = v3add(llHigh(llTapLin(tR, tG, tB, c.w, c.h, c.gx + dx * da - dy * va, c.gy + dy * da + dx * va, 0), thr, knee),
+                          llHigh(llTapLin(tR, tG, tB, c.w, c.h, c.gx - dx * da - dy * va, c.gy - dy * da + dx * va, 0), thr, knee));
+        float3 hb = v3add(llHigh(llTapLin(tR, tG, tB, c.w, c.h, c.gx + dx * db - dy * vb, c.gy + dy * db + dx * vb, 0), thr, knee),
+                          llHigh(llTapLin(tR, tG, tB, c.w, c.h, c.gx - dx * db - dy * vb, c.gy - dy * db + dx * vb, 0), thr, knee));
+        aL = v3mad(v3mad(aL, ha, wla), hb, wlb);
+        aS = v3mad(v3mad(aS, ha, wsa), hb, wsb);
+    }
+    so.lng  = v3scale(aL, 0.5f / lam);
+    so.shrt = v3scale(aS, 0.5f / llMax(Ls, 1e-3f));
+    return so;
+}
+
+// -----------------------------------------------------------------------------
+//  ENGINE 6: GHOST REFLECTIONS (image driven: highlights mirrored through the
+//  optical centre, defocused into aperture-shaped discs). Approximation only.
+// -----------------------------------------------------------------------------
+__DEVICE__ float3 llGhostDisc(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, LLctx c, float hx, float hy, float R, float thr, int n)
+{
+    // fade out when the mirrored source position leaves the frame
+    float mx = llMin(hx, (float)(c.w - 1) - hx), my = llMin(hy, (float)(c.h - 1) - hy);
+    float edge = llSat(llMin(mx, my) / llMax(R, 1.0f) + 0.5f);
+    if (edge <= 0.0f) return v3s(0.0f);
+    float3 acc = v3s(0.0f);
+    for (int i = 0; i < n; i++) {
+        float rr = llSqrt(((float)i + 0.5f) / (float)n) * R;
+        float th = (float)i * 2.39996323f;
+        acc = v3add(acc, llHigh(llTapLin(tR, tG, tB, c.w, c.h, hx + _cosf(th) * rr, hy + _sinf(th) * rr, 0), thr, 0.08f));
+    }
+    return v3scale(acc, edge / (float)n);
+}
+
+__DEVICE__ float3 llGhostEngine(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, LLctx c, float cxp, float cyp, float thr, float3 t1)
+{
+    // Small, dense discs: a ghost reads as a soft mirrored copy of the light.
+    // (Large sparse discs would turn a small lamp into a dotted constellation.)
+    int n = c.q == 0 ? 12 : (c.q == 1 ? 20 : 32);
+    float dx = c.px - cxp, dy = c.py - cyp;
+    // ghost 1: near-mirror image, slightly magnified
+    float3 g1 = llGhostDisc(tR, tG, tB, c, cxp - dx / 0.8f, cyp - dy / 0.8f, 12.0f * c.U, thr, n);
+    // ghost 2: smaller, strongly reduced image closer to the centre
+    float3 g2 = llGhostDisc(tR, tG, tB, c, cxp - dx / 0.42f, cyp - dy / 0.42f, 7.0f * c.U, thr, n);
+    float3 t2 = v3normLuma(make_float3(t1.z, t1.y, t1.x));   // complementary coating reflection
+    float3 g = v3add(v3mul(g1, v3scale(t1, 0.6f)), v3mul(g2, v3scale(t2, 0.35f)));
+    // level-off: a ghost of a large bright area (window, sky) stays a faint
+    // reflection; ghosts of small lights are almost unaffected
+    return v3scale(g, 1.0f / (1.0f + 3.0f * v3luma(g)));
+}
+
+// -----------------------------------------------------------------------------
+//  MAIN TRANSFORM
+// -----------------------------------------------------------------------------
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, __TEXTURE__ p_TexR, __TEXTURE__ p_TexG, __TEXTURE__ p_TexB)
+{
+    float3 orig = make_float3(_tex2D(p_TexR, p_X, p_Y), _tex2D(p_TexG, p_X, p_Y), _tex2D(p_TexB, p_X, p_Y));
+    float gmix = llClamp(globalMix * 0.01f, 0.0f, 1.0f);
+    if (gmix <= 0.0f) return orig;   // exact identity
+
+    // ---- gather UI ----------------------------------------------------------------
+    LLui u;
+    u.lens = (int)lensProfile;  u.aperture = (int)apertureChar;  u.focal = (int)focalChar;
+    u.coating = (int)lensCoating;  u.ftype = (int)filterType;  u.fstrength = (int)filterStrength;
+    u.quality = (int)qualityMode;  u.anaChar = (int)anaCharacter;  u.flareCol = (int)flareColor;
+    u.flareDir = (int)flareDirection;  u.autoComp = autoComp ? 1 : 0;
+    u.strength = lensStrength * 0.01f;  u.fmix = filterMix * 0.01f;
+    u.softness = opticalSoftness * 0.01f;  u.centerSharp = centerSharpness * 0.01f;
+    u.micro = microcontrast * 0.01f;  u.edgeSoft = edgeSoftness * 0.01f;
+    u.fieldCurv = fieldCurvature * 0.01f;  u.sphAb = sphericalAb * 0.01f;  u.swirl = swirlAmt * 0.01f;
+    u.chroma = chromaticAb * 0.01f;  u.purple = purpleFringe * 0.01f;  u.distort = distortionAmt * 0.01f;
+    u.anaStrength = anaStrength * 0.01f;
+    u.diffusion = diffusionAmt * 0.01f;  u.diffRadius = diffusionRadius * 0.01f;
+    u.threshold = hlThreshold * 0.01f;  u.glare = veilingGlare * 0.01f;
+    u.flareInt = flareIntensity * 0.01f;  u.flareLen = flareLength * 0.01f;  u.flareWidth = flareWidth * 0.01f;
+    u.ghost = ghostAmt * 0.01f;
+    u.vig = vignetteAmt * 0.01f;  u.vigRadius = vignetteRadius * 0.01f;  u.vigSoft = vignetteSoftness * 0.01f;
+    u.cx = centerX * 0.01f;  u.cy = centerY * 0.01f;  u.zoom = compZoom * 0.01f;
+    u.tilt = tiltShift * 0.01f;  u.prism = prismSep * 0.01f;  u.diffDir = diffDirection * 0.01f;
+    u.asym = lensAsymmetry * 0.01f;
+
+    LLoptics o = llResolve(u);
+    if (!o.active) return orig;      // Neutral profile, nothing enabled: exact identity
+
+    // ---- frame geometry ---------------------------------------------------------
+    int w = p_Width, h = p_Height;
+    LLctx c;
+    c.w = w; c.h = h; c.q = o.quality;
+    c.D = 0.5f * llSqrt((float)w * (float)w + (float)h * (float)h);
+    c.U = c.D * 0.001f;
+    c.px = (float)p_X; c.py = (float)p_Y;
+    float cxp = 0.5f * (float)(w - 1) + o.cx * 0.5f * (float)w;
+    float cyp = 0.5f * (float)(h - 1) + o.cy * 0.5f * (float)h;
+    float nx = (c.px - cxp) / c.D, ny = (c.py - cyp) / c.D;
+    float r = llSqrt(nx * nx + ny * ny);
+    if (r > 1e-5f) { c.erx = nx / r; c.ery = ny / r; } else { c.erx = 1.0f; c.ery = 0.0f; }
+    c.etx = -c.ery; c.ety = c.erx;
+
+    c.geomId = o.geomOn ? 0 : 1;
+    if (c.geomId) {
+        c.gx = c.px; c.gy = c.py; c.rx = c.px; c.ry = c.py; c.bx = c.px; c.by = c.py;
+    } else {
+        float s = o.autoComp ? llCompScale(o, c.D, c.U, cxp, cyp, w, h) : 1.0f;
+        s /= 1.0f + o.zoom;
+        LLv2 m = llMap(o, nx, ny);
+        float r2 = nx * nx + ny * ny;
+        float sR = 1.0f + o.caR * 1e-3f * r2, sB = 1.0f + o.caB * 1e-3f * r2;
+        float pr = o.prism * c.U * (0.7f + 0.3f * r2);
+        c.gx = cxp + c.D * s * m.x;       c.gy = cyp + c.D * s * m.y;
+        c.rx = cxp + c.D * s * m.x * sR + pr;  c.ry = cyp + c.D * s * m.y * sR;
+        c.bx = cxp + c.D * s * m.x * sB - pr;  c.by = cyp + c.D * s * m.y * sB;
+    }
+
+    // ---- per-pixel optical softness (U) -------------------------------------------
+    float ra = llMin(r, 1.5f);
+    float edgeW = llPowPos(ra, o.sp);
+    float asymF = llClamp(1.0f + o.asym * nx * 1.2f, 0.0f, 3.0f);
+    float fx = llMax(ra - o.fcr, 0.0f) / llMax(1.0f - o.fcr, 0.05f);
+    float fcW = llMin(fx * fx, 2.5f);
+    float swW = llSmooth(o.swr, 1.05f, ra) * ra;
+    float tsW = llSmooth(0.1f, 0.55f, _fabs(ny));
+    float spotW = llSmooth(0.22f, 0.75f, ra);
+    float seV = o.se * edgeW * asymF;
+    float iso2 = o.sc * o.sc + seV * seV + o.sdiff * o.sdiff + (o.tilt * tsW) * (o.tilt * tsW) + (o.spot * spotW) * (o.spot * spotW);
+    float fcv = o.fc * fcW * asymF;
+    float fcT = fcv * (1.0f + o.ast), fcR = fcv * llMax(1.0f - o.ast, 0.05f);
+    float swV = o.sw * swW;
+    float sT = llSqrt(iso2 + fcT * fcT + swV * swV) * c.U;
+    float sRr = llSqrt(iso2 + fcR * fcR) * c.U;
+    float oys = o.ovalY > 1.0f ? _powf(o.ovalY, 0.7f) : 1.0f;
+    float oxs = o.ovalY > 1.0f ? _powf(o.ovalY, -0.3f) : 1.0f;
+
+    float crispW = o.crisp * (1.0f - 0.75f * llSmooth(0.2f, 1.0f, r));
+    int wantFine = (crispW > 0.005f || o.loca > 0.005f) ? 1 : 0;
+    float fineR = llMax(0.9f * c.U, 0.8f);
+
+    // ---- ENGINE 1: core image (PSF, fine ring) ---------------------------------------------------
+    LLcore co = llCoreEngine(p_TexR, p_TexG, p_TexB, c, sRr, sT, oxs, oys, wantFine, fineR);
+    float3 img = co.core;
+    float3 C = co.center;
+
+    if (wantFine) {
+        float3 F = co.fine;
+        // longitudinal CA: red/blue planes defocused relative to green
+        img.x = llMax(img.x + o.loca * (F.x - C.x), 0.0f);
+        img.z = llMax(img.z + o.loca * 1.1f * (F.z - C.z), 0.0f);
+        // centre crispness (log-luminance, soft-limited, noise floor)
+        if (crispW > 0.005f) {
+            float d = _log2f((llMax(v3luma(C), 0.0f) + 0.003f) / (llMax(v3luma(F), 0.0f) + 0.003f));
+            float nf = d * d / (d * d + 0.0009f);
+            float g = crispW * 0.9f * llSoftLim(d, 0.35f) * nf;
+            img = v3scale(img, _exp2f(llClamp(g, -0.4f, 0.4f)));
+        }
+    }
+
+    // ---- ENGINE 2: mid gather --------------------------------------------------------
+    float fA = o.fA;
+    int wantL = o.dif > 1e-4f ? 1 : 0;
+    int wantF = fA * (o.fBlF + o.fBlM + o.fBlB) > 1e-4f ? 1 : 0;
+    int wantP = o.pf > 1e-4f ? 1 : 0;
+    int needMid = (_fabs(o.mic) > 0.005f || o.sa > 0.002f || wantL || wantP
+                   || fA * (o.fFine + o.fHalo + o.fBlF) > 1e-4f || o.spot > 1e-4f) ? 1 : 0;
+    float kneeL = 0.12f;
+    float thrP = llDec(0.88f);
+    LLmid mo;
+    mo.mS = img; mo.mL = img; mo.hL = v3s(0.0f); mo.hF = v3s(0.0f); mo.hP = v3s(0.0f);
+    if (needMid) {
+        float RM = llClamp(4.2f * o.saR, 2.0f, 12.0f) * c.U;
+        mo = llMidEngine(p_TexR, p_TexG, p_TexB, c, RM, C, o.thrL, kneeL, o.fThr, o.fKnee, thrP, wantL, wantF, wantP);
+    }
+
+    // microcontrast (local, edge-protected, log luminance)
+    if (_fabs(o.mic) > 0.005f) {
+        float Yi = llMax(v3luma(img), 0.0f) + 0.003f;
+        float Ym = llMax(v3luma(mo.mS), 0.0f) + 0.003f;
+        float d = _log2f(Yi / Ym);
+        float edgeProt = 1.0f / (1.0f + (d / 0.6f) * (d / 0.6f));
+        float noise = o.mic > 0.0f ? d * d / (d * d + 0.0016f) : 1.0f;
+        float g = llClamp(o.mic * d * edgeProt * noise, -0.5f, 0.5f);
+        img = v3scale(img, _exp2f(g));
+    }
+    // spherical aberration: energy-conserving halo around every point
+    if (o.sa > 0.002f) img = v3lerp(img, mo.mL, o.sa);
+
+    // physical filter: fine-detail diffusion (edge-aware, optional midtone/skin bias)
+    if (fA * o.fFine > 1e-4f) {
+        float Yi = llMax(v3luma(img), 0.0f) + 0.003f;
+        float Ym = llMax(v3luma(mo.mS), 0.0f) + 0.003f;
+        float e = _fabs(_log2f(Yi / Ym));
+        float tol = 0.25f * (1.0f - o.fRetain) + 0.05f;
+        float prot = 1.0f / (1.0f + (e / tol) * (e / tol));
+        float Yl = Yi - 0.003f;
+        float mid = llSmooth(0.01f, 0.08f, Yl) * (1.0f - llSmooth(0.45f, 0.9f, Yl));
+        float amt = llSat(o.fFine * fA * llLerp(1.0f, mid, o.fSkin) * prot * 0.85f);
+        img = v3lerp(img, mo.mS, amt);
+    }
+    if (fA * o.fHalo > 1e-4f) img = v3lerp(img, mo.mL, llSat(o.fHalo * fA));
+    if (o.spot > 1e-4f) img = v3lerp(img, mo.mL, llSat(0.35f * fA * spotW));
+
+    // ---- ENGINE 3 + 4: broad gather and global mean ----------------------------------------
+    int needBroad = (wantL || wantF || o.glare > 1e-5f || fA * o.fHaze > 1e-5f) ? 1 : 0;
+    LLbroad bo;
+    bo.avg = img; bo.inL = v3s(0.0f); bo.bL = v3s(0.0f); bo.inF = v3s(0.0f); bo.bF = v3s(0.0f);
+    if (needBroad) {
+        float rl = llMax(o.difR, 0.2f), rf = llMax(o.fRad, 0.2f);
+        float rmax = llMax(rl, rf);
+        float RB = 24.0f * rmax * c.U;
+        bo = llBroadEngine(p_TexR, p_TexG, p_TexB, c, RB, C, 0.5f * rl / rmax, 0.5f * rf / rmax,
+                           o.thrL, kneeL, o.fThr, o.fKnee, wantL, wantF, o.bAx);
+    }
+
+    float3 added = v3s(0.0f);
+
+    // veiling glare + filter haze: energy-preserving redistribution towards the
+    // local/global mean (lowers contrast, does not brighten the frame on average)
+    if (o.glare > 1e-5f || fA * o.fHaze > 1e-5f) {
+        float3 G = llGlobalMean(p_TexR, p_TexG, p_TexB, w, h, c.q);
+        float3 V = v3add(v3scale(G, 0.6f), v3scale(v3max0(bo.avg), 0.4f));
+        float3 Vt = v3mul(V, v3lerp(v3s(1.0f), o.coatTint, 0.25f));
+        {
+            // Lens veil: full strength in mids/highlights, gentle toe in deep
+            // shadows so blacks stay dense (GradeLux: no lifted blacks).
+            float Y = llMax(v3luma(img), 0.0f);
+            float toe = 0.3f + 0.7f * llSmooth(0.0f, 0.04f, Y);
+            float3 dv = v3scale(v3sub(Vt, img), o.glare);
+            dv.x = dv.x > 0.0f ? dv.x * toe : dv.x;
+            dv.y = dv.y > 0.0f ? dv.y * toe : dv.y;
+            dv.z = dv.z > 0.0f ? dv.z * toe : dv.z;
+            img = v3add(img, dv);
+        }
+        float hz = fA * o.fHaze;
+        if (hz > 1e-5f) {
+            float Y = llMax(v3luma(img), 0.0f);
+            float prot = 1.0f - o.fShadow * (1.0f - llSmooth(0.0f, 0.2f, Y));
+            float3 lift = v3scale(v3sub(V, img), hz);
+            lift.x = lift.x > 0.0f ? lift.x * prot : lift.x;
+            lift.y = lift.y > 0.0f ? lift.y * prot : lift.y;
+            lift.z = lift.z > 0.0f ? lift.z * prot : lift.z;
+            img = v3add(img, lift);
+        }
+    }
+
+    // highlight scattering (lens diffusion + filter bloom), energy aware
+    float3 hSelfL = wantL ? llHigh(C, o.thrL, kneeL) : v3s(0.0f);
+    float3 hSelfF = wantF ? llHigh(C, o.fThr, o.fKnee) : v3s(0.0f);
+    if (wantL) {
+        float3 b = v3add(v3add(v3scale(mo.hL, 0.45f), v3scale(bo.inL, 0.35f)), v3scale(bo.bL, 0.2f));
+        b = v3mul(b, v3lerp(v3s(1.0f), o.coatTint, 0.15f));
+        added = v3mad(added, b, o.dif);
+    }
+    if (wantF) {
+        float3 b = v3add(v3add(v3scale(mo.hF, o.fBlF), v3scale(bo.inF, o.fBlM)), v3scale(bo.bF, o.fBlB));
+        if (o.spot > 1e-4f) b = v3scale(b, 0.4f + 0.6f * spotW);
+        added = v3mad(added, v3mul(b, o.filtTint), fA);
+    }
+    float fsum = llMin(o.fBlF + o.fBlM + o.fBlB, 1.2f);
+    float3 rem = v3add(v3scale(hSelfL, 0.4f * o.dif), v3scale(hSelfF, 0.5f * fA * o.fEnergy * fsum));
+    img.x = llMax(img.x - rem.x, 0.6f * img.x);
+    img.y = llMax(img.y - rem.y, 0.6f * img.y);
+    img.z = llMax(img.z - rem.z, 0.6f * img.z);
+
+    // purple fringing at bright high-contrast edges (adds red+blue, never on the highlight itself)
+    if (wantP) {
+        float3 hpS = llHigh(C, thrP, 0.05f);
+        float fr = llMax(v3luma(mo.hP) - v3luma(hpS), 0.0f);
+        float notBright = 1.0f - llSmooth(0.3f, 0.8f, llMax(v3luma(img), 0.0f));
+        float amt = o.pf * fr * notBright * (0.6f + 0.4f * llMin(r, 1.0f)) * 0.6f;
+        added = v3add(added, make_float3(0.55f * amt, 0.12f * amt, 1.0f * amt));
+    }
+
+    // ---- ENGINE 5: streaks -------------------------------------------------------------
+    int lensH = (o.streak > 1e-4f && (o.stDir == 1 || o.stDir == 3)) ? 1 : 0;
+    int lensV = (o.streak > 1e-4f && (o.stDir == 2 || o.stDir == 3)) ? 1 : 0;
+    int doH = (lensH || o.streakF > 1e-4f || o.glint > 1e-4f) ? 1 : 0;
+    int doV = (lensV || o.glint > 1e-4f) ? 1 : 0;
+    if (doH || doV) {
+        float L = 180.0f * o.stLen * c.U;
+        float Wp = 0.6f * o.stWidth * c.U;
+        float Ls = 10.0f * c.U * llMax(o.fRad, 0.3f);
+        float thrS = llDec(llClamp(llEnc(o.thrL) + 0.08f, 0.3f, 0.98f));
+        if (o.streakF > 1e-4f && !lensH) thrS = llMin(thrS, o.fThr);
+        float sat = 0.85f;
+        float3 st = v3s(0.0f);
+        if (doH) {
+            LLstreak s = llStreakEngine(p_TexR, p_TexG, p_TexB, c, 1.0f, 0.0f, L, Wp, Ls, thrS, 0.1f);
+            float Yl = v3luma(s.lng);
+            float3 col = v3lerp(s.lng, v3scale(o.lensTint, Yl), sat);
+            if (lensH) st = v3mad(st, col, 1.1f * o.streak);
+            if (o.streakF > 1e-4f) st = v3mad(st, v3lerp(s.lng, v3scale(o.filtStTint, Yl), sat), 1.1f * o.streakF);
+            if (o.glint > 1e-4f) added = v3mad(added, v3scale(s.shrt, 1.0f / (1.0f + 2.0f * v3luma(s.shrt))), 0.3f * o.glint);
+        }
+        if (doV) {
+            LLstreak s = llStreakEngine(p_TexR, p_TexG, p_TexB, c, 0.0f, 1.0f, L, Wp, Ls, thrS, 0.1f);
+            float Yl = v3luma(s.lng);
+            float3 col = v3lerp(s.lng, v3scale(o.lensTint, Yl), sat);
+            if (lensV) st = v3mad(st, col, (o.stDir == 3 ? 0.8f : 1.1f) * o.streak);
+            if (o.glint > 1e-4f) added = v3mad(added, v3scale(s.shrt, 1.0f / (1.0f + 2.0f * v3luma(s.shrt))), 0.3f * o.glint);
+        }
+        // smooth level-off on the final streak light: streaks from small lights
+        // pass almost unchanged, bands from large bright areas (windows, sky)
+        // cannot flood the frame
+        added = v3add(added, v3scale(st, 1.0f / (1.0f + 3.0f * llMax(v3luma(st), 0.0f))));
+    }
+
+    // ---- ENGINE 6: ghosts --------------------------------------------------------------
+    if (o.ghost > 1e-4f) {
+        float thrG = llDec(llClamp(llEnc(o.thrL) + 0.1f, 0.5f, 0.98f));
+        float3 g = llGhostEngine(p_TexR, p_TexG, p_TexB, c, cxp, cyp, thrG, o.ghostTint);
+        added = v3mad(added, g, o.ghost * 0.8f);
+    }
+
+    // ---- compose: soft-compress added light so nothing hard clips ---------------------
+    {
+        float hx = llMax(1.0f - img.x, 0.0f) + 0.18f;
+        float hy = llMax(1.0f - img.y, 0.0f) + 0.18f;
+        float hz = llMax(1.0f - img.z, 0.0f) + 0.18f;
+        float ax = llMax(added.x, 0.0f), ay = llMax(added.y, 0.0f), az = llMax(added.z, 0.0f);
+        img.x += ax / llSqrt(1.0f + (ax / hx) * (ax / hx));
+        img.y += ay / llSqrt(1.0f + (ay / hy) * (ay / hy));
+        img.z += az / llSqrt(1.0f + (az / hz) * (az / hz));
+    }
+
+    if (o.vigOn) img = v3scale(img, llVignette(o, nx, ny));
+    if (o.transOn) img = v3mul(img, o.trans);
+
+    // Exact composite: the change is applied as an encoded delta on top of the
+    // untouched source value, so wherever the optics change nothing the source
+    // (including superwhites and negatives) is returned bit-exact, with no
+    // gamma round trip.
+    float3 ref = llDec3(make_float3(llSan(orig.x), llSan(orig.y), llSan(orig.z)));
+    float3 e1 = llEnc3(img), e0 = llEnc3(ref);
+    float3 res = make_float3(orig.x + (e1.x - e0.x) * gmix,
+                             orig.y + (e1.y - e0.y) * gmix,
+                             orig.z + (e1.z - e0.z) * gmix);
+    res = make_float3(llSan(res.x), llSan(res.y), llSan(res.z));
+
+    // Before / After wipe (left = original)
+    if (beforeAfter) {
+        float split = llClamp(wipePos, 0.0f, 100.0f) * 0.01f * (float)w;
+        if (wipePos > 0.0f && wipePos < 100.0f && _fabs(c.px - split) < 1.5f) return make_float3(0.1f, 0.1f, 0.1f);
+        if (c.px < split) return orig;
+    }
+    return res;
+}

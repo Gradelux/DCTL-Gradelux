@@ -1,0 +1,194 @@
+GRADELUX LENSLAB - LENS PROFILE GUIDE
+====================================
+
+Every profile is an original GradeLux look. Each one is inspired by the
+general optical character of a family of lenses, not measured from a real
+lens. GradeLux isn't affiliated with any lens maker.
+
+How to read this guide
+- Max aperture and focal length set the profile's starting point. Change
+  them with Aperture Character and Focal Length Character.
+- "Lens Default" for aperture is the setting the profile was tuned at.
+- Every slider is an offset on the profile. 0 keeps the profile as it is.
+- Lens Strength scales the whole profile (0 = off, 100 = as designed,
+  200 = exaggerated).
+
+Quick picks
+- Barely there, modern polish ........ Cine Precision, Cine Neutral
+- Warm, gentle, flattering ........... Cine Warm Studio, Cine Warm LF
+- Soft vintage glow .................. Cine Golden Age, Still 55 Glow
+- Strong vintage character ........... Cine Wild Vintage, Cine Seventies
+- Anamorphic, subtle ................. Ana Precision, Ana Modern
+- Anamorphic, bold ................... Ana Square Front, Ana Round Front
+- Portraits .......................... Still 85 Portrait, Still 85 Warm
+- Swirl .............................. Still 58 Swirl, Still 85 Swirl, Still 85 Brass
+- Night and lights ................... Still 50 Night, Cine Fast Eighties
+
+
+00  NEUTRAL CUSTOM
+    No lens character. Start here to build your own look from the sliders.
+    With every slider at 0 the image is unchanged.
+
+
+CINEMA SPHERICAL (01-20)
+------------------------
+01  Cine Heritage           T2, 40mm, single coated
+    Classic vintage cinema glass. Warm, gently soft, lower micro contrast,
+    soft corners, visible glow around highlights. Flattering on faces.
+
+02  Cine Warm Studio        T2, 40mm, modern coated
+    The modern "warm and kind" cinema look. Slightly soft rendering, warm
+    tone, smooth falloff, low flare. A safe everyday choice.
+
+03  Cine Warm LF            T2, 50mm, modern coated
+    Large-format version of the warm studio look: very clean centre, gentle
+    edges, soft natural vignette.
+
+04  Cine Seventies          T1.5, 35mm, vintage multi-coated
+    Fast seventies stills-derived cinema glass. Warm, glowing highlights,
+    amber flare, soft edges, some fringing. Great for retro work.
+
+05  Cine Clean Modern       T1.3, 50mm, modern coated
+    Fast modern cinema prime. Clean and sharp with a light warm tint and a
+    touch of highlight bloom.
+
+06  Cine Fast Eighties      T1.3, 35mm, vintage multi-coated
+    Fast eighties-era primes. Crisp centre with snappy micro contrast,
+    soft corners, strong vignette, coloured fringes and cool flare.
+
+07  Cine Standard Vintage   T2.1, 32mm, vintage multi-coated
+    Older standard-speed primes. Neutral colour, honest sharpness, mild
+    edge falloff. A quiet vintage feel.
+
+08  Cine Neutral            T1.9, 32mm, modern coated
+    Neutral, contrasty, workhorse prime. Very little character on purpose.
+
+09  Cine Precision          T1.3, 40mm, modern coated
+    Reference-grade modern optics. Extremely clean and flat field. Use when
+    you want only a hint of "real lens" behaviour.
+
+10  Cine Precision LF       T1.5, 50mm, modern coated
+    Modern large-format precision glass with a slightly softer, warmer
+    highlight roll-off than Cine Precision.
+
+11  Cine Golden Age         T2.3, 50mm, single coated
+    Studio-era glass. Low contrast, dreamy glow, warm veil around light.
+    The softest cinema profile.
+
+12  Cine Eastern Vintage    T2, 40mm, single coated
+    Eastern-European vintage cinema look. Warm, soft corners, visible
+    fringing and an organic, imperfect feel.
+
+13  Cine Wild Vintage       T1.4, 35mm, vintage multi-coated
+    The most characterful spherical profile. Strong field curvature, swirl
+    in the corners, heavy vignette, amber flare, colour fringing.
+
+14  Cine Refined Fast       T1.4, 40mm, modern coated
+    Refined, gentle high-end prime. Smooth highlights, soft contrast in the
+    glow, very low distortion.
+
+15  Cine Refined            T2, 40mm, modern coated
+    The slower sibling of Cine Refined Fast. Cleaner and crisper, with
+    less glow.
+
+16  Cine Gentle LF          T1.8, 47mm, modern coated
+    Modern large-format glass designed to be kind: softer micro contrast,
+    smooth bloom, almost no distortion.
+
+17  Cine Zoom               T2.8, 50mm, modern coated
+    High-end cinema zoom. Clean, slightly lower contrast than primes, mild
+    veiling glare.
+
+18  Cine Studio Classic     T1.9, 40mm, modern coated
+    Classic studio prime: neutral, contrasty, cool flare streaks.
+
+19  Cine Vintage LF         T2, 50mm, single coated
+    Vintage large-format feel. Warm, soft edges, gentle glow.
+
+20  Cine Rehoused Stills    T1.4, 50mm, vintage multi-coated
+    Vintage stills glass in a cinema housing. Warm, glowy, amber flare,
+    noticeable corners.
+
+
+ANAMORPHIC (21-30)
+------------------
+All anamorphic profiles add oval softness, horizontal scatter, horizontal
+streaks, a cylindrical bow and edge stretch. The picture is never
+squeezed, cropped or letterboxed.
+
+21  Ana Seventies           T2.8, 2x, single coated
+    Classic seventies anamorphic: blue streaks, warm skin, soft edges,
+    strong vignette.
+
+22  Ana Controlled          T2.6, 2x, vintage multi-coated
+    More controlled classic anamorphic. Clean centre, moderate blue streaks.
+
+23  Ana Modern              T2.3, 2x, modern coated
+    Modern anamorphic: clean, gentle bow, defined blue streaks.
+
+24  Ana Eastern             T2.3, 2x, single coated
+    Eastern vintage anamorphic. Warm, soft, heavy character, warm-white
+    streaks.
+
+25  Ana Round Front         T2.4, 2x, single coated
+    Bold vintage anamorphic. Strong streaks, swirl in the corners, heavy
+    vignette, visible fringing.
+
+26  Ana Square Front        T2.4, 2x, single coated
+    The wildest anamorphic: strongest streaks, softest edges, most bow.
+
+27  Ana Organic             T2.3, 2x, modern coated
+    Warm, organic modern anamorphic with cooler, softer flare.
+
+28  Ana Precision           T1.9, 2x, modern coated
+    Very clean modern anamorphic. Subtle streaks and almost no softness.
+
+29  Ana Character           T2, 2x, vintage multi-coated
+    Modern anamorphic designed for character: strong blue streaks, warm
+    tone, moderate edges.
+
+30  Ana Soft Lite           T2.2, 2x, vintage multi-coated
+    Lightweight anamorphic look. Soft, cool flare, gentle bow.
+
+
+VINTAGE STILLS (31-55)
+----------------------
+31  Still 50 Classic        f/1.4, 50mm   Warm classic standard lens, glow wide open.
+32  Still 55 Glow           f/1.2, 55mm   Very fast, dreamy glow, strong vignette.
+33  Still 35 Warm           f/2, 35mm     Very warm, compact wide, mild barrel.
+34  Still 85 Portrait       f/1.2, 85mm   Fast portrait lens, soft glow, kind to skin.
+35  Still 50 Crisp          f/1.4, 50mm   Crisp, contrasty standard lens.
+36  Still 85 Crisp          f/1.4, 85mm   Crisp, contrasty portrait lens.
+37  Still 35 Wide Fast      f/1.4, 35mm   Fast wide: crisp centre, soft corners, fringing.
+38  Still 135 Tele          f/2.8, 135mm  Clean telephoto, slight pincushion.
+39  Still 50 Refined        f/1.4, 50mm   Refined rangefinder standard lens.
+40  Still 35 Refined        f/2, 35mm     Clean compact rangefinder wide.
+41  Still 50 Night          f/0.95, 50mm  Extreme speed: heavy glow, swirl, deep vignette.
+42  Still 28 Compact        f/2.8, 28mm   Compact wide, strong natural corner falloff.
+43  Still 58 Swirl          f/2, 58mm     Strong swirl, field curvature, soft corners.
+44  Still 85 Swirl          f/1.5, 85mm   Swirly portrait lens with glow.
+45  Still 85 Soft           f/2, 85mm     Soft, low-contrast portrait lens.
+46  Still 50 Amber          f/1.4, 50mm   Very warm, amber rendering and flare.
+47  Still 50 Neutral        f/1.4, 50mm   Neutral standard lens, gentle glow wide open.
+48  Still 35 Neutral        f/2, 35mm     Neutral compact wide.
+49  Still 50 Compact        f/1.4, 50mm   Compact standard lens: cool, soft glow, low contrast.
+50  Still 58 Silk           f/1.2, 58mm   Very fast, silky glow, amber flare.
+51  Still 85 Warm           f/1.7, 85mm   Warm, gentle portrait lens.
+52  Still 85 Brass          f/2.2, 85mm   Old brass portrait design: sharp centre,
+                                          very strong swirl, soft periphery.
+53  Still 100 Bubble        f/2.8, 100mm  Soft glow and curvature (2D approximation
+                                          of the "bubble" look).
+54  Still 50 Zebra          f/1.8, 50mm   Classic budget standard lens, a bit soft.
+55  Still 50 Modern Fast    f/1.5, 50mm   Modern lens with a vintage-style rendering.
+
+
+WHAT A PROFILE CAN AND CAN'T DO
+-------------------------------
+- LensLab works on the finished 2D image. It can't know what is in or out
+  of focus, so it can't create real depth of field or real bokeh shapes.
+  Swirl, field curvature and oval softness are applied by position in the
+  frame.
+- Flares and ghosts are made from bright areas that are in the frame. A
+  light outside the frame can't create a flare.
+- For the most realistic result, start at Lens Strength 100, then use the
+  sliders to taste.

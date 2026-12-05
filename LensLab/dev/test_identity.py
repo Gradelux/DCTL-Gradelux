@@ -1,0 +1,12 @@
+from ll import *
+a, o, i = run("chart_1920x1080")
+print("defaults:", i, "max|diff|", float(np.abs(o - a).max()))
+a, o, i = run("night_1920x1080", lensProfile=13, filterType=17, filterStrength=5, globalMix=0)
+print("gmix0 heavy:", i, "max|diff|", float(np.abs(o - a).max()))
+a, o, i = run("night_1920x1080", lensProfile=0, filterType=5, filterStrength=0)
+print("filter Off:", i, "max|diff|", float(np.abs(o - a).max()))
+a, o, i = run("night_1920x1080", lensProfile=13, lensStrength=0)
+print("strength0:", i, "max|diff|", float(np.abs(o - a).max()))
+a, o, i = run("chart_1920x1080", vignetteAmt=50)
+c = (slice(None), slice(500, 580), slice(920, 1000))
+print("vignette only: centre max|diff|", float(np.abs(o[c] - a[c]).max()), i)

@@ -1,0 +1,604 @@
+GRADELUX LENSLAB - PROFILE PARAMETERS (INTERNAL - DO NOT DISTRIBUTE)
+======================================================================
+
+Generated from the LENS_T / FILT_T tables in src/GradeLux_LensLab.dctl by
+dev/gen_params.py. Regenerate after any table edit; never edit by hand.
+
+Inspiration references are for internal tuning only. They must never
+appear in the UI, customer documentation or marketing. GradeLux is not
+affiliated with any lens or filter manufacturer.
+
+HOW THE VALUES WERE SET (honest status)
+- Researched: general traits that are widely published and well known for
+  each lens family: max aperture, focal length, format, anamorphic squeeze,
+  coating era, broad tendencies (e.g. warm vs neutral rendering, swirl,
+  oval bokeh, blue streaks, strong vs weak vignetting, barrel vs mustache
+  distortion direction).
+- Artistic: every numeric magnitude. No lens was measured (no MTF, PSF,
+  distortion or flare captures). Magnitudes were tuned by eye on synthetic
+  charts and night/portrait scenes so profiles are distinct, tasteful and
+  ordered sensibly relative to each other. Treat every value as a look
+  estimate, not as measured data.
+- v1.1.0 retune multipliers applied on top of v1.0.0 values: centre
+  softness x0.8, edge softness x0.75, field curvature x0.75, spherical
+  aberration x0.55, veiling glare x0.3 (v1.0.0 table kept in versions/).
+
+COLUMN LEGEND (1 U = 0.1% of the frame half diagonal)
+  fmax  widest aperture (T/f)
+  fdef  tuned 'Lens Default' aperture
+  fnat  native focal (mm)
+  fmt   format half-diagonal (mm)
+  coat  native coating index
+  sq    anamorphic squeeze
+  sc    centre softness (U)
+  se    edge softness (U)
+  sp    edge falloff power
+  fc    field-curvature softness (U)
+  fcr   field-curvature ring radius
+  ast   astigmatism (radial/tangential split)
+  sw    swirl (tangential) softness
+  swr   swirl start radius
+  mic   microcontrast offset
+  cr    centre crispness
+  sa    spherical-aberration halo
+  sar   SA halo radius
+  k1    radial distortion k1 (+ barrel)
+  k2    radial distortion k2
+  kx    cylindrical (anamorphic) bow
+  mu    mustache term
+  dec   decentering
+  caR   lateral CA red
+  caB   lateral CA blue
+  caL   longitudinal CA
+  pf    purple fringing
+  dif   highlight diffusion
+  difr  diffusion radius
+  glr   veiling glare
+  gho   ghost amount
+  stk   streak amount
+  stl   streak length
+  fcol  flare colour preset
+  trw   transmission warmth
+  trg   transmission green/magenta
+  vig   mechanical vignetting amount (gone about 2 stops down)
+  pup   natural (cos^4-type) falloff factor
+  apr   aperture response rate (how fast aberrations clear when stopped down)
+  thr   highlight threshold offset (encoded)
+
+LENS PROFILES
+----------------------------------------------------------------------
+00 Neutral Custom   [Neutral]
+   Inspired by : (none: neutral base)
+   Basics      : T1.4 max, default T1.4, 50mm, coat 4, squeeze 1x
+   sc=0  se=0  sp=2  fc=0  fcr=0.5  ast=0  sw=0  swr=0.5  mic=0
+   cr=0  sa=0  sar=1  k1=0  k2=0  kx=0  mu=0  dec=0  caR=0
+   caB=0  caL=0  pf=0  dif=0  difr=1  glr=0  gho=0  stk=0  stl=1
+   fcol=0  trw=0  trg=0  vig=0  pup=0  apr=1  thr=0
+
+01 Cine Heritage   [Cinema spherical]
+   Inspired by : Cooke Speed Panchro (vintage series)
+   Basics      : T2 max, default T2.3, 40mm, coat 2, squeeze 1x
+   sc=0.36  se=1.2  sp=2.2  fc=0.6  fcr=0.55  ast=0.3  sw=0.4  swr=0.6  mic=-0.18
+   cr=0  sa=0.066  sar=1.1  k1=0.012  k2=0  kx=0  mu=0  dec=0.1  caR=0.35
+   caB=-0.25  caL=0.35  pf=0.3  dif=0.35  difr=1.1  glr=0.009  gho=1.4  stk=0.05  stl=0.8
+   fcol=1  trw=0.45  trg=0.05  vig=0.7  pup=0.6  apr=1.1  thr=-0.02
+
+02 Cine Warm Studio   [Cinema spherical]
+   Inspired by : Cooke S4/i
+   Basics      : T2 max, default T2, 40mm, coat 4, squeeze 1x
+   sc=0.096  se=0.525  sp=2.4  fc=0.225  fcr=0.6  ast=0.15  sw=0.1  swr=0.65  mic=-0.05
+   cr=0.1  sa=0.0275  sar=1  k1=0.006  k2=0  kx=0  mu=0  dec=0.03  caR=0.15
+   caB=-0.1  caL=0.15  pf=0.12  dif=0.15  difr=1  glr=0.0045  gho=0.8  stk=0.02  stl=0.8
+   fcol=1  trw=0.3  trg=0.02  vig=0.45  pup=0.55  apr=0.9  thr=0
+
+03 Cine Warm LF   [Cinema spherical]
+   Inspired by : Cooke S7/i (full frame)
+   Basics      : T2 max, default T2, 50mm, coat 4, squeeze 1x
+   sc=0.064  se=0.45  sp=2.6  fc=0.1875  fcr=0.65  ast=0.1  sw=0.1  swr=0.7  mic=-0.04
+   cr=0.12  sa=0.0275  sar=1.2  k1=0.004  k2=0  kx=0  mu=0  dec=0.02  caR=0.12
+   caB=-0.08  caL=0.15  pf=0.1  dif=0.14  difr=1.2  glr=0.0036  gho=0.7  stk=0.02  stl=0.8
+   fcol=1  trw=0.28  trg=0.02  vig=0.5  pup=0.5  apr=0.9  thr=0
+
+04 Cine Seventies   [Cinema spherical]
+   Inspired by : Canon K35
+   Basics      : T1.5 max, default T1.5, 35mm, coat 3, squeeze 1x
+   sc=0.28  se=0.975  sp=2  fc=0.45  fcr=0.5  ast=0.2  sw=0.25  swr=0.6  mic=-0.12
+   cr=0  sa=0.088  sar=1.3  k1=0.015  k2=-0.004  kx=0  mu=0  dec=0.1  caR=0.45
+   caB=-0.3  caL=0.45  pf=0.4  dif=0.42  difr=1.25  glr=0.0075  gho=1.2  stk=0.06  stl=0.9
+   fcol=4  trw=0.4  trg=-0.04  vig=0.8  pup=0.6  apr=1.2  thr=-0.04
+
+05 Cine Clean Modern   [Cinema spherical]
+   Inspired by : Canon CN-E primes
+   Basics      : T1.3 max, default T1.5, 50mm, coat 4, squeeze 1x
+   sc=0.08  se=0.45  sp=2.4  fc=0.1875  fcr=0.6  ast=0.1  sw=0.05  swr=0.6  mic=0.02
+   cr=0.15  sa=0.022  sar=1  k1=0.008  k2=0  kx=0  mu=0  dec=0.02  caR=0.2
+   caB=-0.12  caL=0.2  pf=0.15  dif=0.12  difr=1  glr=0.0036  gho=0.7  stk=0.02  stl=0.8
+   fcol=2  trw=0.15  trg=0  vig=0.55  pup=0.55  apr=1  thr=0
+
+06 Cine Fast Eighties   [Cinema spherical]
+   Inspired by : Zeiss Super Speed (MkII/III)
+   Basics      : T1.3 max, default T1.3, 35mm, coat 3, squeeze 1x
+   sc=0.12  se=1.05  sp=2.6  fc=0.525  fcr=0.5  ast=0.35  sw=0.3  swr=0.55  mic=0.12
+   cr=0.3  sa=0.066  sar=0.9  k1=0.02  k2=-0.006  kx=0  mu=0  dec=0.05  caR=0.4
+   caB=-0.35  caL=0.45  pf=0.45  dif=0.25  difr=0.9  glr=0.006  gho=1.3  stk=0.05  stl=0.7
+   fcol=2  trw=0.05  trg=0.05  vig=0.95  pup=0.6  apr=1.3  thr=0
+
+07 Cine Standard Vintage   [Cinema spherical]
+   Inspired by : Zeiss Standard Speed
+   Basics      : T2.1 max, default T2.1, 32mm, coat 3, squeeze 1x
+   sc=0.12  se=0.675  sp=2.3  fc=0.3375  fcr=0.55  ast=0.2  sw=0.15  swr=0.6  mic=0.06
+   cr=0.15  sa=0.033  sar=1  k1=0.015  k2=0  kx=0  mu=0  dec=0.04  caR=0.3
+   caB=-0.2  caL=0.25  pf=0.25  dif=0.18  difr=1  glr=0.006  gho=1  stk=0.03  stl=0.8
+   fcol=0  trw=0.05  trg=0  vig=0.6  pup=0.6  apr=1  thr=0
+
+08 Cine Neutral   [Cinema spherical]
+   Inspired by : Zeiss Ultra Prime
+   Basics      : T1.9 max, default T2, 32mm, coat 4, squeeze 1x
+   sc=0.04  se=0.3375  sp=2.6  fc=0.15  fcr=0.65  ast=0.05  sw=0.05  swr=0.7  mic=0.1
+   cr=0.15  sa=0.011  sar=0.8  k1=0.005  k2=0  kx=0  mu=0  dec=0.01  caR=0.12
+   caB=-0.08  caL=0.1  pf=0.1  dif=0.06  difr=0.9  glr=0.0024  gho=0.6  stk=0.02  stl=0.7
+   fcol=2  trw=0  trg=0  vig=0.4  pup=0.5  apr=0.9  thr=0.02
+
+09 Cine Precision   [Cinema spherical]
+   Inspired by : Zeiss Master Prime
+   Basics      : T1.3 max, default T1.4, 40mm, coat 4, squeeze 1x
+   sc=0.016  se=0.1875  sp=2.8  fc=0.075  fcr=0.7  ast=0  sw=0  swr=0.7  mic=0.15
+   cr=0.25  sa=0.0055  sar=0.8  k1=0.002  k2=0  kx=0  mu=0  dec=0  caR=0.05
+   caB=-0.03  caL=0.05  pf=0.05  dif=0.03  difr=0.8  glr=0.0015  gho=0.4  stk=0.01  stl=0.7
+   fcol=2  trw=0  trg=0  vig=0.3  pup=0.45  apr=0.8  thr=0.03
+
+10 Cine Precision LF   [Cinema spherical]
+   Inspired by : Zeiss Supreme Prime
+   Basics      : T1.5 max, default T1.5, 50mm, coat 4, squeeze 1x
+   sc=0.032  se=0.2625  sp=2.8  fc=0.1125  fcr=0.7  ast=0.05  sw=0.05  swr=0.7  mic=0.08
+   cr=0.15  sa=0.0165  sar=1.1  k1=0.003  k2=0  kx=0  mu=0  dec=0.01  caR=0.08
+   caB=-0.05  caL=0.08  pf=0.08  dif=0.1  difr=1.1  glr=0.0024  gho=0.6  stk=0.02  stl=0.8
+   fcol=1  trw=0.1  trg=0  vig=0.45  pup=0.5  apr=0.9  thr=0.01
+
+11 Cine Golden Age   [Cinema spherical]
+   Inspired by : Bausch & Lomb Super Baltar
+   Basics      : T2.3 max, default T2.3, 50mm, coat 2, squeeze 1x
+   sc=0.32  se=0.9  sp=2  fc=0.45  fcr=0.5  ast=0.15  sw=0.2  swr=0.6  mic=-0.25
+   cr=0  sa=0.11  sar=1.4  k1=0.008  k2=0  kx=0  mu=0  dec=0.08  caR=0.3
+   caB=-0.2  caL=0.3  pf=0.3  dif=0.45  difr=1.4  glr=0.0135  gho=1.5  stk=0.04  stl=0.8
+   fcol=1  trw=0.25  trg=0  vig=0.6  pup=0.55  apr=1  thr=-0.05
+
+12 Cine Eastern Vintage   [Cinema spherical]
+   Inspired by : Kowa Cine Prominar (spherical)
+   Basics      : T2 max, default T2, 40mm, coat 2, squeeze 1x
+   sc=0.24  se=0.9  sp=2.2  fc=0.4125  fcr=0.55  ast=0.25  sw=0.2  swr=0.6  mic=-0.12
+   cr=0  sa=0.066  sar=1.2  k1=0.01  k2=0  kx=0  mu=0  dec=0.08  caR=0.35
+   caB=-0.25  caL=0.3  pf=0.3  dif=0.35  difr=1.2  glr=0.009  gho=1.3  stk=0.05  stl=0.9
+   fcol=1  trw=0.35  trg=0.06  vig=0.7  pup=0.6  apr=1.1  thr=-0.03
+
+13 Cine Wild Vintage   [Cinema spherical]
+   Inspired by : LOMO Super Speed / OKC
+   Basics      : T1.4 max, default T1.4, 35mm, coat 3, squeeze 1x
+   sc=0.36  se=1.65  sp=1.8  fc=0.825  fcr=0.45  ast=0.45  sw=0.7  swr=0.5  mic=-0.15
+   cr=0  sa=0.11  sar=1.2  k1=0.02  k2=-0.008  kx=0  mu=0  dec=0.25  caR=0.6
+   caB=-0.45  caL=0.5  pf=0.55  dif=0.45  difr=1.2  glr=0.012  gho=1.8  stk=0.08  stl=1
+   fcol=4  trw=0.25  trg=0.08  vig=1  pup=0.65  apr=1.3  thr=-0.03
+
+14 Cine Refined Fast   [Cinema spherical]
+   Inspired by : Leitz Summilux-C
+   Basics      : T1.4 max, default T1.4, 40mm, coat 4, squeeze 1x
+   sc=0.048  se=0.3375  sp=2.8  fc=0.15  fcr=0.65  ast=0.05  sw=0.05  swr=0.7  mic=0.04
+   cr=0.15  sa=0.033  sar=1.2  k1=0.002  k2=0  kx=0  mu=0  dec=0.01  caR=0.06
+   caB=-0.04  caL=0.08  pf=0.06  dif=0.16  difr=1.2  glr=0.003  gho=0.5  stk=0.02  stl=0.8
+   fcol=1  trw=0.12  trg=0  vig=0.45  pup=0.5  apr=0.9  thr=0
+
+15 Cine Refined   [Cinema spherical]
+   Inspired by : Leitz Summicron-C
+   Basics      : T2 max, default T2, 40mm, coat 4, squeeze 1x
+   sc=0.04  se=0.3  sp=2.8  fc=0.135  fcr=0.65  ast=0.05  sw=0.05  swr=0.7  mic=0.06
+   cr=0.12  sa=0.022  sar=1.1  k1=0.002  k2=0  kx=0  mu=0  dec=0.01  caR=0.06
+   caB=-0.04  caL=0.06  pf=0.05  dif=0.1  difr=1.1  glr=0.003  gho=0.5  stk=0.02  stl=0.8
+   fcol=0  trw=0.08  trg=0  vig=0.4  pup=0.5  apr=0.9  thr=0.01
+
+16 Cine Gentle LF   [Cinema spherical]
+   Inspired by : ARRI Signature Prime
+   Basics      : T1.8 max, default T1.8, 47mm, coat 4, squeeze 1x
+   sc=0.064  se=0.3  sp=2.5  fc=0.15  fcr=0.7  ast=0  sw=0.05  swr=0.7  mic=-0.06
+   cr=0.05  sa=0.033  sar=1.4  k1=0.001  k2=0  kx=0  mu=0  dec=0.01  caR=0.04
+   caB=-0.03  caL=0.04  pf=0.04  dif=0.2  difr=1.4  glr=0.003  gho=0.4  stk=0.02  stl=0.8
+   fcol=1  trw=0.12  trg=-0.02  vig=0.55  pup=0.5  apr=0.9  thr=-0.02
+
+17 Cine Zoom   [Cinema spherical]
+   Inspired by : Angenieux Optimo zooms
+   Basics      : T2.8 max, default T2.8, 50mm, coat 4, squeeze 1x
+   sc=0.08  se=0.4125  sp=2.4  fc=0.225  fcr=0.6  ast=0.1  sw=0.05  swr=0.6  mic=0
+   cr=0.05  sa=0.0165  sar=1  k1=0.004  k2=0  kx=0  mu=0  dec=0.02  caR=0.15
+   caB=-0.12  caL=0.1  pf=0.12  dif=0.12  difr=1  glr=0.0054  gho=0.9  stk=0.02  stl=0.8
+   fcol=1  trw=0.12  trg=0  vig=0.35  pup=0.5  apr=0.8  thr=0
+
+18 Cine Studio Classic   [Cinema spherical]
+   Inspired by : Panavision Primo
+   Basics      : T1.9 max, default T1.9, 40mm, coat 4, squeeze 1x
+   sc=0.048  se=0.3375  sp=2.6  fc=0.15  fcr=0.65  ast=0.05  sw=0.05  swr=0.7  mic=0.06
+   cr=0.15  sa=0.0165  sar=1  k1=0.004  k2=0  kx=0  mu=0  dec=0.01  caR=0.1
+   caB=-0.06  caL=0.08  pf=0.08  dif=0.1  difr=1  glr=0.0036  gho=0.7  stk=0.06  stl=0.9
+   fcol=2  trw=0.05  trg=0  vig=0.45  pup=0.5  apr=0.9  thr=0
+
+19 Cine Vintage LF   [Cinema spherical]
+   Inspired by : Panavision H-Series
+   Basics      : T2 max, default T2, 50mm, coat 2, squeeze 1x
+   sc=0.2  se=0.825  sp=2.2  fc=0.375  fcr=0.55  ast=0.2  sw=0.2  swr=0.6  mic=-0.12
+   cr=0  sa=0.077  sar=1.4  k1=0.008  k2=0  kx=0  mu=0  dec=0.05  caR=0.25
+   caB=-0.2  caL=0.25  pf=0.25  dif=0.35  difr=1.4  glr=0.009  gho=1.2  stk=0.05  stl=0.9
+   fcol=1  trw=0.3  trg=0  vig=0.7  pup=0.55  apr=1.1  thr=-0.03
+
+20 Cine Rehoused Stills   [Cinema spherical]
+   Inspired by : TLS rehoused Canon FD
+   Basics      : T1.4 max, default T1.4, 50mm, coat 3, squeeze 1x
+   sc=0.2  se=0.825  sp=2.2  fc=0.375  fcr=0.55  ast=0.2  sw=0.15  swr=0.6  mic=-0.08
+   cr=0  sa=0.0825  sar=1.2  k1=0.012  k2=0  kx=0  mu=0  dec=0.05  caR=0.35
+   caB=-0.25  caL=0.35  pf=0.35  dif=0.35  difr=1.2  glr=0.0075  gho=1.2  stk=0.04  stl=0.9
+   fcol=4  trw=0.3  trg=0  vig=0.75  pup=0.6  apr=1.15  thr=-0.03
+
+21 Ana Seventies   [Anamorphic]
+   Inspired by : Panavision C-Series
+   Basics      : T2.8 max, default T2.8, 50mm, coat 2, squeeze 2x
+   sc=0.24  se=1.05  sp=2  fc=0.45  fcr=0.5  ast=0.1  sw=0.2  swr=0.6  mic=-0.12
+   cr=0  sa=0.066  sar=1.2  k1=0.02  k2=0  kx=0.025  mu=0.018  dec=0.05  caR=0.35
+   caB=-0.2  caL=0.3  pf=0.3  dif=0.35  difr=1.2  glr=0.009  gho=1.2  stk=0.55  stl=1.2
+   fcol=3  trw=0.2  trg=0  vig=0.8  pup=0.55  apr=1  thr=-0.03
+
+22 Ana Controlled   [Anamorphic]
+   Inspired by : Panavision G-Series
+   Basics      : T2.6 max, default T2.8, 50mm, coat 3, squeeze 2x
+   sc=0.12  se=0.675  sp=2.3  fc=0.3  fcr=0.55  ast=0.05  sw=0.1  swr=0.65  mic=-0.04
+   cr=0.05  sa=0.033  sar=1.1  k1=0.014  k2=0  kx=0.016  mu=0.012  dec=0.03  caR=0.2
+   caB=-0.12  caL=0.15  pf=0.15  dif=0.2  difr=1.1  glr=0.006  gho=0.9  stk=0.35  stl=1
+   fcol=3  trw=0.1  trg=0  vig=0.6  pup=0.55  apr=0.95  thr=0
+
+23 Ana Modern   [Anamorphic]
+   Inspired by : Panavision T-Series
+   Basics      : T2.3 max, default T2.3, 50mm, coat 4, squeeze 2x
+   sc=0.096  se=0.6  sp=2.4  fc=0.2625  fcr=0.6  ast=0.05  sw=0.1  swr=0.65  mic=-0.02
+   cr=0.08  sa=0.0275  sar=1  k1=0.012  k2=0  kx=0.014  mu=0.01  dec=0.02  caR=0.18
+   caB=-0.1  caL=0.12  pf=0.12  dif=0.18  difr=1.1  glr=0.0054  gho=0.8  stk=0.4  stl=1.1
+   fcol=3  trw=0.12  trg=0  vig=0.55  pup=0.55  apr=0.95  thr=0
+
+24 Ana Eastern   [Anamorphic]
+   Inspired by : Kowa Anamorphic (2x)
+   Basics      : T2.3 max, default T2.3, 50mm, coat 2, squeeze 2x
+   sc=0.28  se=1.125  sp=2  fc=0.525  fcr=0.5  ast=0.15  sw=0.25  swr=0.55  mic=-0.16
+   cr=0  sa=0.0825  sar=1.3  k1=0.022  k2=-0.004  kx=0.03  mu=0.02  dec=0.08  caR=0.4
+   caB=-0.3  caL=0.4  pf=0.4  dif=0.42  difr=1.3  glr=0.0105  gho=1.4  stk=0.5  stl=1
+   fcol=1  trw=0.35  trg=0.05  vig=0.9  pup=0.55  apr=1.05  thr=-0.04
+
+25 Ana Round Front   [Anamorphic]
+   Inspired by : LOMO Round Front anamorphic
+   Basics      : T2.4 max, default T2.8, 50mm, coat 2, squeeze 2x
+   sc=0.28  se=1.2  sp=2  fc=0.675  fcr=0.45  ast=0.3  sw=0.45  swr=0.5  mic=-0.12
+   cr=0  sa=0.077  sar=1.2  k1=0.026  k2=-0.004  kx=0.035  mu=0.025  dec=0.12  caR=0.45
+   caB=-0.35  caL=0.4  pf=0.45  dif=0.35  difr=1.2  glr=0.0105  gho=1.4  stk=0.6  stl=1.3
+   fcol=3  trw=0.2  trg=0.05  vig=1  pup=0.6  apr=1.1  thr=-0.03
+
+26 Ana Square Front   [Anamorphic]
+   Inspired by : LOMO Square Front anamorphic
+   Basics      : T2.4 max, default T2.8, 50mm, coat 2, squeeze 2x
+   sc=0.36  se=1.5  sp=1.9  fc=0.825  fcr=0.45  ast=0.35  sw=0.55  swr=0.5  mic=-0.18
+   cr=0  sa=0.099  sar=1.3  k1=0.03  k2=-0.006  kx=0.04  mu=0.03  dec=0.18  caR=0.55
+   caB=-0.45  caL=0.5  pf=0.5  dif=0.45  difr=1.3  glr=0.0135  gho=1.6  stk=0.65  stl=1.3
+   fcol=3  trw=0.25  trg=0.06  vig=1.15  pup=0.6  apr=1.15  thr=-0.04
+
+27 Ana Organic   [Anamorphic]
+   Inspired by : Cooke Anamorphic/i
+   Basics      : T2.3 max, default T2.3, 50mm, coat 4, squeeze 2x
+   sc=0.144  se=0.7125  sp=2.3  fc=0.3375  fcr=0.55  ast=0.15  sw=0.15  swr=0.6  mic=-0.08
+   cr=0.05  sa=0.044  sar=1.1  k1=0.016  k2=0  kx=0.018  mu=0.015  dec=0.03  caR=0.2
+   caB=-0.12  caL=0.18  pf=0.15  dif=0.25  difr=1.1  glr=0.006  gho=0.9  stk=0.4  stl=1
+   fcol=2  trw=0.3  trg=0.02  vig=0.6  pup=0.55  apr=0.95  thr=-0.01
+
+28 Ana Precision   [Anamorphic]
+   Inspired by : ARRI/Zeiss Master Anamorphic
+   Basics      : T1.9 max, default T1.9, 50mm, coat 4, squeeze 2x
+   sc=0.04  se=0.3  sp=2.7  fc=0.1125  fcr=0.65  ast=0  sw=0.05  swr=0.7  mic=0.06
+   cr=0.15  sa=0.0165  sar=1  k1=0.006  k2=0  kx=0.008  mu=0.006  dec=0.01  caR=0.06
+   caB=-0.04  caL=0.05  pf=0.05  dif=0.1  difr=1  glr=0.0024  gho=0.5  stk=0.25  stl=1
+   fcol=3  trw=0.05  trg=0  vig=0.4  pup=0.5  apr=0.85  thr=0.02
+
+29 Ana Character   [Anamorphic]
+   Inspired by : Atlas Orion
+   Basics      : T2 max, default T2, 50mm, coat 3, squeeze 2x
+   sc=0.16  se=0.825  sp=2.2  fc=0.375  fcr=0.55  ast=0.15  sw=0.2  swr=0.6  mic=-0.06
+   cr=0.05  sa=0.055  sar=1.2  k1=0.02  k2=-0.003  kx=0.024  mu=0.02  dec=0.04  caR=0.3
+   caB=-0.2  caL=0.25  pf=0.3  dif=0.3  difr=1.2  glr=0.0075  gho=1.1  stk=0.6  stl=1.3
+   fcol=3  trw=0.12  trg=0  vig=0.7  pup=0.55  apr=1  thr=-0.02
+
+30 Ana Soft Lite   [Anamorphic]
+   Inspired by : Hawk V-Lite
+   Basics      : T2.2 max, default T2.2, 50mm, coat 3, squeeze 2x
+   sc=0.16  se=0.75  sp=2.3  fc=0.375  fcr=0.55  ast=0.1  sw=0.15  swr=0.6  mic=-0.08
+   cr=0.05  sa=0.055  sar=1.3  k1=0.014  k2=0  kx=0.03  mu=0.008  dec=0.03  caR=0.2
+   caB=-0.15  caL=0.2  pf=0.2  dif=0.3  difr=1.3  glr=0.0066  gho=1  stk=0.35  stl=1
+   fcol=2  trw=0.1  trg=0  vig=0.6  pup=0.55  apr=1  thr=-0.02
+
+31 Still 50 Classic   [Vintage stills]
+   Inspired by : Canon FD 50mm f/1.4
+   Basics      : T1.4 max, default T1.4, 50mm, coat 3, squeeze 1x
+   sc=0.16  se=0.675  sp=2.2  fc=0.3  fcr=0.55  ast=0.15  sw=0.1  swr=0.6  mic=-0.04
+   cr=0.05  sa=0.066  sar=1  k1=0.01  k2=0  kx=0  mu=0  dec=0.03  caR=0.3
+   caB=-0.2  caL=0.35  pf=0.3  dif=0.28  difr=1  glr=0.006  gho=1  stk=0.03  stl=0.8
+   fcol=4  trw=0.25  trg=0  vig=0.85  pup=0.6  apr=1.1  thr=-0.02
+
+32 Still 55 Glow   [Vintage stills]
+   Inspired by : Canon FD 55mm f/1.2
+   Basics      : T1.2 max, default T1.2, 55mm, coat 2, squeeze 1x
+   sc=0.32  se=0.975  sp=2  fc=0.45  fcr=0.5  ast=0.2  sw=0.15  swr=0.55  mic=-0.15
+   cr=0  sa=0.132  sar=1.2  k1=0.012  k2=0  kx=0  mu=0  dec=0.04  caR=0.35
+   caB=-0.25  caL=0.5  pf=0.45  dif=0.5  difr=1.2  glr=0.009  gho=1.2  stk=0.03  stl=0.8
+   fcol=4  trw=0.35  trg=0  vig=1.1  pup=0.6  apr=1.3  thr=-0.05
+
+33 Still 35 Warm   [Vintage stills]
+   Inspired by : Canon FD 35mm f/2
+   Basics      : T2 max, default T2, 35mm, coat 2, squeeze 1x
+   sc=0.144  se=0.75  sp=2.2  fc=0.3375  fcr=0.55  ast=0.2  sw=0.1  swr=0.6  mic=-0.05
+   cr=0.05  sa=0.044  sar=1  k1=0.02  k2=0  kx=0  mu=0  dec=0.03  caR=0.35
+   caB=-0.25  caL=0.25  pf=0.25  dif=0.22  difr=1  glr=0.0075  gho=1.1  stk=0.03  stl=0.8
+   fcol=4  trw=0.75  trg=0.06  vig=0.8  pup=0.6  apr=1  thr=-0.02
+
+34 Still 85 Portrait   [Vintage stills]
+   Inspired by : Canon FD 85mm f/1.2
+   Basics      : T1.2 max, default T1.2, 85mm, coat 3, squeeze 1x
+   sc=0.2  se=0.6  sp=2.2  fc=0.2625  fcr=0.55  ast=0.1  sw=0.1  swr=0.6  mic=-0.08
+   cr=0.08  sa=0.099  sar=1.4  k1=-0.006  k2=0  kx=0  mu=0  dec=0.02  caR=0.2
+   caB=-0.2  caL=0.45  pf=0.4  dif=0.4  difr=1.4  glr=0.006  gho=0.9  stk=0.03  stl=0.8
+   fcol=1  trw=0.2  trg=0  vig=0.95  pup=0.6  apr=1.2  thr=-0.04
+
+35 Still 50 Crisp   [Vintage stills]
+   Inspired by : Contax Zeiss Planar 50mm f/1.4
+   Basics      : T1.4 max, default T1.4, 50mm, coat 3, squeeze 1x
+   sc=0.12  se=0.6  sp=2.4  fc=0.2625  fcr=0.55  ast=0.15  sw=0.1  swr=0.6  mic=0.15
+   cr=0.3  sa=0.055  sar=0.9  k1=0.012  k2=0  kx=0  mu=0  dec=0.02  caR=0.3
+   caB=-0.25  caL=0.35  pf=0.35  dif=0.18  difr=0.9  glr=0.0045  gho=0.9  stk=0.03  stl=0.8
+   fcol=2  trw=0.05  trg=0  vig=0.9  pup=0.6  apr=1.2  thr=0
+
+36 Still 85 Crisp   [Vintage stills]
+   Inspired by : Contax Zeiss Planar 85mm f/1.4
+   Basics      : T1.4 max, default T1.4, 85mm, coat 3, squeeze 1x
+   sc=0.096  se=0.45  sp=2.5  fc=0.225  fcr=0.6  ast=0.1  sw=0.08  swr=0.6  mic=0.14
+   cr=0.3  sa=0.055  sar=1.1  k1=-0.004  k2=0  kx=0  mu=0  dec=0.02  caR=0.2
+   caB=-0.2  caL=0.4  pf=0.35  dif=0.2  difr=1.1  glr=0.0045  gho=0.8  stk=0.03  stl=0.8
+   fcol=2  trw=0.05  trg=0  vig=0.8  pup=0.6  apr=1.1  thr=0
+
+37 Still 35 Wide Fast   [Vintage stills]
+   Inspired by : Contax Zeiss Distagon 35mm f/1.4
+   Basics      : T1.4 max, default T1.4, 35mm, coat 3, squeeze 1x
+   sc=0.144  se=0.975  sp=2.3  fc=0.45  fcr=0.5  ast=0.25  sw=0.15  swr=0.55  mic=0.12
+   cr=0.25  sa=0.066  sar=1  k1=0.022  k2=-0.01  kx=0  mu=0  dec=0.02  caR=0.4
+   caB=-0.3  caL=0.4  pf=0.4  dif=0.2  difr=1  glr=0.0054  gho=1  stk=0.03  stl=0.8
+   fcol=2  trw=0.04  trg=0  vig=1.05  pup=0.65  apr=1.2  thr=0
+
+38 Still 135 Tele   [Vintage stills]
+   Inspired by : Contax Zeiss Sonnar 135mm f/2.8
+   Basics      : T2.8 max, default T2.8, 135mm, coat 3, squeeze 1x
+   sc=0.048  se=0.225  sp=2.6  fc=0.09  fcr=0.65  ast=0  sw=0.03  swr=0.7  mic=0.12
+   cr=0.25  sa=0.0165  sar=1.3  k1=-0.008  k2=0  kx=0  mu=0  dec=0.01  caR=0.12
+   caB=-0.25  caL=0.5  pf=0.3  dif=0.12  difr=1.3  glr=0.0045  gho=0.7  stk=0.02  stl=0.8
+   fcol=2  trw=0.05  trg=0  vig=0.35  pup=0.5  apr=0.9  thr=0.02
+
+39 Still 50 Refined   [Vintage stills]
+   Inspired by : Leica Summilux-M 50mm f/1.4
+   Basics      : T1.4 max, default T1.4, 50mm, coat 3, squeeze 1x
+   sc=0.096  se=0.45  sp=2.6  fc=0.225  fcr=0.6  ast=0.1  sw=0.08  swr=0.65  mic=0.06
+   cr=0.2  sa=0.055  sar=1.2  k1=0.008  k2=0  kx=0  mu=0  dec=0.01  caR=0.15
+   caB=-0.12  caL=0.25  pf=0.2  dif=0.22  difr=1.2  glr=0.0036  gho=0.7  stk=0.02  stl=0.8
+   fcol=1  trw=0.12  trg=0  vig=0.75  pup=0.55  apr=1  thr=0
+
+40 Still 35 Refined   [Vintage stills]
+   Inspired by : Leica Summicron-M 35mm f/2
+   Basics      : T2 max, default T2, 35mm, coat 3, squeeze 1x
+   sc=0.064  se=0.45  sp=2.5  fc=0.1875  fcr=0.6  ast=0.1  sw=0.05  swr=0.65  mic=0.1
+   cr=0.2  sa=0.0275  sar=1  k1=0.012  k2=0  kx=0  mu=0  dec=0.01  caR=0.15
+   caB=-0.1  caL=0.15  pf=0.15  dif=0.12  difr=1  glr=0.0036  gho=0.7  stk=0.02  stl=0.8
+   fcol=1  trw=0.1  trg=0  vig=0.75  pup=0.6  apr=1  thr=0.01
+
+41 Still 50 Night   [Vintage stills]
+   Inspired by : Leica Noctilux 50mm f/1.0
+   Basics      : T0.95 max, default T0.95, 50mm, coat 3, squeeze 1x
+   sc=0.32  se=1.05  sp=2  fc=0.525  fcr=0.5  ast=0.25  sw=0.35  swr=0.5  mic=-0.12
+   cr=0.05  sa=0.143  sar=1.3  k1=0.01  k2=0  kx=0  mu=0  dec=0.03  caR=0.25
+   caB=-0.25  caL=0.55  pf=0.5  dif=0.45  difr=1.3  glr=0.0075  gho=1  stk=0.03  stl=0.8
+   fcol=1  trw=0.2  trg=0  vig=1.3  pup=0.6  apr=1.35  thr=-0.05
+
+42 Still 28 Compact   [Vintage stills]
+   Inspired by : Leica Elmarit-M 28mm f/2.8
+   Basics      : T2.8 max, default T2.8, 28mm, coat 3, squeeze 1x
+   sc=0.08  se=0.6  sp=2.4  fc=0.2625  fcr=0.55  ast=0.1  sw=0.05  swr=0.6  mic=0.08
+   cr=0.15  sa=0.0165  sar=1  k1=0.02  k2=0  kx=0  mu=0  dec=0.02  caR=0.3
+   caB=-0.2  caL=0.12  pf=0.15  dif=0.12  difr=1  glr=0.0045  gho=0.8  stk=0.02  stl=0.8
+   fcol=1  trw=0.1  trg=0  vig=0.95  pup=0.75  apr=0.9  thr=0.01
+
+43 Still 58 Swirl   [Vintage stills]
+   Inspired by : Helios 44-2 58mm f/2
+   Basics      : T2 max, default T2, 58mm, coat 2, squeeze 1x
+   sc=0.2  se=1.125  sp=2  fc=1.05  fcr=0.45  ast=0.75  sw=2.2  swr=0.45  mic=-0.12
+   cr=0  sa=0.066  sar=1.2  k1=0.01  k2=0  kx=0  mu=0  dec=0.08  caR=0.35
+   caB=-0.3  caL=0.35  pf=0.3  dif=0.3  difr=1.2  glr=0.009  gho=1.4  stk=0.04  stl=0.8
+   fcol=1  trw=0.15  trg=0.04  vig=0.9  pup=0.65  apr=1.1  thr=-0.03
+
+44 Still 85 Swirl   [Vintage stills]
+   Inspired by : Helios 40-2 85mm f/1.5
+   Basics      : T1.5 max, default T1.5, 85mm, coat 2, squeeze 1x
+   sc=0.28  se=1.2  sp=2  fc=1.2  fcr=0.42  ast=0.8  sw=2.6  swr=0.42  mic=-0.15
+   cr=0  sa=0.11  sar=1.3  k1=0.004  k2=0  kx=0  mu=0  dec=0.08  caR=0.3
+   caB=-0.3  caL=0.45  pf=0.4  dif=0.4  difr=1.3  glr=0.009  gho=1.3  stk=0.04  stl=0.8
+   fcol=1  trw=0.2  trg=0.03  vig=1.1  pup=0.6  apr=1.15  thr=-0.04
+
+45 Still 85 Soft   [Vintage stills]
+   Inspired by : Jupiter-9 85mm f/2
+   Basics      : T2 max, default T2, 85mm, coat 2, squeeze 1x
+   sc=0.28  se=0.675  sp=2.2  fc=0.375  fcr=0.55  ast=0.25  sw=0.3  swr=0.55  mic=-0.18
+   cr=0  sa=0.121  sar=1.5  k1=0  k2=0  kx=0  mu=0  dec=0.06  caR=0.2
+   caB=-0.2  caL=0.4  pf=0.35  dif=0.45  difr=1.5  glr=0.009  gho=1.3  stk=0.03  stl=0.8
+   fcol=1  trw=0.25  trg=0.02  vig=0.8  pup=0.55  apr=1.1  thr=-0.05
+
+46 Still 50 Amber   [Vintage stills]
+   Inspired by : Asahi Super Takumar 50mm f/1.4
+   Basics      : T1.4 max, default T1.4, 50mm, coat 3, squeeze 1x
+   sc=0.2  se=0.75  sp=2.2  fc=0.3375  fcr=0.55  ast=0.15  sw=0.15  swr=0.6  mic=-0.06
+   cr=0.05  sa=0.0825  sar=1.1  k1=0.01  k2=0  kx=0  mu=0  dec=0.04  caR=0.3
+   caB=-0.2  caL=0.4  pf=0.35  dif=0.35  difr=1.1  glr=0.0075  gho=1.2  stk=0.04  stl=0.8
+   fcol=4  trw=0.8  trg=0.05  vig=0.9  pup=0.6  apr=1.2  thr=-0.03
+
+47 Still 50 Neutral   [Vintage stills]
+   Inspired by : Nikon Nikkor AI-S 50mm f/1.4
+   Basics      : T1.4 max, default T1.4, 50mm, coat 3, squeeze 1x
+   sc=0.16  se=0.675  sp=2.3  fc=0.3  fcr=0.55  ast=0.15  sw=0.1  swr=0.6  mic=0.02
+   cr=0.1  sa=0.066  sar=1  k1=0.012  k2=0  kx=0  mu=0  dec=0.02  caR=0.3
+   caB=-0.2  caL=0.35  pf=0.35  dif=0.25  difr=1  glr=0.0054  gho=0.9  stk=0.03  stl=0.8
+   fcol=0  trw=0.05  trg=0  vig=0.85  pup=0.6  apr=1.15  thr=-0.01
+
+48 Still 35 Neutral   [Vintage stills]
+   Inspired by : Nikon Nikkor AI-S 35mm f/2
+   Basics      : T2 max, default T2, 35mm, coat 3, squeeze 1x
+   sc=0.096  se=0.675  sp=2.3  fc=0.3  fcr=0.55  ast=0.15  sw=0.08  swr=0.6  mic=0.06
+   cr=0.12  sa=0.033  sar=1  k1=0.018  k2=0  kx=0  mu=0  dec=0.02  caR=0.35
+   caB=-0.2  caL=0.2  pf=0.2  dif=0.15  difr=1  glr=0.0054  gho=0.9  stk=0.03  stl=0.8
+   fcol=0  trw=0.04  trg=0  vig=0.85  pup=0.65  apr=1  thr=0
+
+49 Still 50 Compact   [Vintage stills]
+   Inspired by : Olympus OM Zuiko 50mm f/1.4
+   Basics      : T1.4 max, default T1.4, 50mm, coat 3, squeeze 1x
+   sc=0.176  se=0.7125  sp=2.2  fc=0.3  fcr=0.55  ast=0.15  sw=0.12  swr=0.6  mic=-0.02
+   cr=0.05  sa=0.0715  sar=1  k1=0.01  k2=0  kx=0  mu=0  dec=0.03  caR=0.3
+   caB=-0.2  caL=0.35  pf=0.3  dif=0.28  difr=1  glr=0.006  gho=1  stk=0.03  stl=0.8
+   fcol=1  trw=0.15  trg=0.02  vig=0.85  pup=0.6  apr=1.15  thr=-0.02
+
+50 Still 58 Silk   [Vintage stills]
+   Inspired by : Minolta Rokkor 58mm f/1.2
+   Basics      : T1.2 max, default T1.2, 58mm, coat 3, squeeze 1x
+   sc=0.32  se=0.9  sp=2  fc=0.4125  fcr=0.5  ast=0.2  sw=0.2  swr=0.55  mic=-0.12
+   cr=0  sa=0.1375  sar=1.3  k1=0.008  k2=0  kx=0  mu=0  dec=0.03  caR=0.3
+   caB=-0.2  caL=0.5  pf=0.4  dif=0.5  difr=1.3  glr=0.0084  gho=1.2  stk=0.03  stl=0.8
+   fcol=4  trw=0.35  trg=0.04  vig=1.1  pup=0.6  apr=1.3  thr=-0.05
+
+51 Still 85 Warm   [Vintage stills]
+   Inspired by : Minolta Rokkor 85mm f/1.7
+   Basics      : T1.7 max, default T1.7, 85mm, coat 3, squeeze 1x
+   sc=0.16  se=0.525  sp=2.3  fc=0.2625  fcr=0.55  ast=0.1  sw=0.1  swr=0.6  mic=-0.06
+   cr=0.05  sa=0.077  sar=1.3  k1=-0.004  k2=0  kx=0  mu=0  dec=0.02  caR=0.2
+   caB=-0.2  caL=0.35  pf=0.3  dif=0.32  difr=1.3  glr=0.0066  gho=1  stk=0.03  stl=0.8
+   fcol=1  trw=0.35  trg=0.03  vig=0.8  pup=0.55  apr=1.1  thr=-0.03
+
+52 Still 85 Brass   [Vintage stills]
+   Inspired by : Petzval-type 85mm (modern reissue)
+   Basics      : T2.2 max, default T2.2, 85mm, coat 2, squeeze 1x
+   sc=0.12  se=1.95  sp=2.6  fc=1.65  fcr=0.38  ast=0.9  sw=3  swr=0.35  mic=-0.05
+   cr=0.3  sa=0.055  sar=1.2  k1=0  k2=0  kx=0  mu=0  dec=0.05  caR=0.25
+   caB=-0.3  caL=0.3  pf=0.3  dif=0.3  difr=1.2  glr=0.012  gho=1.8  stk=0.04  stl=0.8
+   fcol=1  trw=0.25  trg=0.03  vig=1.2  pup=0.6  apr=1  thr=-0.03
+
+53 Still 100 Bubble   [Vintage stills]
+   Inspired by : Meyer Trioplan 100mm f/2.8
+   Basics      : T2.8 max, default T2.8, 100mm, coat 2, squeeze 1x
+   sc=0.16  se=0.825  sp=2.2  fc=0.6  fcr=0.45  ast=0.35  sw=0.6  swr=0.5  mic=-0.15
+   cr=0.1  sa=0.099  sar=1.6  k1=-0.004  k2=0  kx=0  mu=0  dec=0.05  caR=0.25
+   caB=-0.25  caL=0.45  pf=0.4  dif=0.45  difr=1.6  glr=0.0105  gho=1.6  stk=0.03  stl=0.8
+   fcol=1  trw=0.2  trg=0.02  vig=0.9  pup=0.5  apr=0.8  thr=-0.04
+
+54 Still 50 Zebra   [Vintage stills]
+   Inspired by : Pentacon 50mm f/1.8 (zebra)
+   Basics      : T1.8 max, default T1.8, 50mm, coat 2, squeeze 1x
+   sc=0.16  se=0.825  sp=2.2  fc=0.375  fcr=0.55  ast=0.25  sw=0.25  swr=0.55  mic=-0.08
+   cr=0  sa=0.055  sar=1.1  k1=0.012  k2=0  kx=0  mu=0  dec=0.08  caR=0.35
+   caB=-0.3  caL=0.35  pf=0.35  dif=0.3  difr=1.1  glr=0.009  gho=1.3  stk=0.04  stl=0.8
+   fcol=1  trw=0.2  trg=0.04  vig=0.85  pup=0.6  apr=1.1  thr=-0.03
+
+55 Still 50 Modern Fast   [Vintage stills]
+   Inspired by : Voigtlander Nokton 50mm f/1.2
+   Basics      : T1.5 max, default T1.5, 50mm, coat 4, squeeze 1x
+   sc=0.16  se=0.675  sp=2.2  fc=0.3375  fcr=0.55  ast=0.15  sw=0.15  swr=0.55  mic=0.02
+   cr=0.1  sa=0.088  sar=1.2  k1=0.008  k2=0  kx=0  mu=0  dec=0.02  caR=0.25
+   caB=-0.2  caL=0.4  pf=0.35  dif=0.3  difr=1.2  glr=0.006  gho=0.9  stk=0.03  stl=0.8
+   fcol=1  trw=0.15  trg=0  vig=1  pup=0.6  apr=1.2  thr=-0.03
+
+FILTER PROFILES (values at strength 1; Off/1/8/1/4/1/2/1/2 scale = 0/.22/.38/.62/1/1.55)
+----------------------------------------------------------------------
+Columns: fine retain skin halo blF blM blB thr knee haze shadow energy tw tm rad stk scol spot glint hstr
+00 None
+   Inspired by : (none)
+   fine=0  retain=0  skin=0  halo=0  blF=0  blM=0  blB=0  thr=0.6  knee=0.15  haze=0  shadow=0  energy=0  tw=0  tm=0  rad=1  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+01 Classic Black Mist
+   Inspired by : Tiffen Black Pro-Mist
+   fine=0.25  retain=0.6  skin=0  halo=0.05  blF=0.35  blM=0.45  blB=0.3  thr=0.55  knee=0.15  haze=0.015  shadow=0.7  energy=0.5  tw=0.05  tm=0  rad=1  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+02 Classic White Mist
+   Inspired by : Tiffen Pro-Mist (white)
+   fine=0.3  retain=0.5  skin=0  halo=0.08  blF=0.3  blM=0.5  blB=0.45  thr=0.45  knee=0.2  haze=0.06  shadow=0  energy=0.4  tw=0.1  tm=0  rad=1.15  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+03 Silk Black
+   Inspired by : Tiffen Black Satin
+   fine=0.45  retain=0.65  skin=0.2  halo=0.04  blF=0.2  blM=0.2  blB=0.08  thr=0.6  knee=0.15  haze=0.008  shadow=0.8  energy=0.5  tw=0.03  tm=0  rad=0.9  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+04 Sparkle Glass
+   Inspired by : Tiffen Glimmerglass
+   fine=0.25  retain=0.6  skin=0  halo=0.03  blF=0.3  blM=0.15  blB=0.05  thr=0.7  knee=0.1  haze=0.005  shadow=0.5  energy=0.4  tw=0  tm=0  rad=0.8  stk=0  scol=0  spot=0  glint=0.6  hstr=1
+
+05 Studio Portrait
+   Inspired by : Tiffen Hollywood Black Magic
+   fine=0.5  retain=0.75  skin=0.8  halo=0.05  blF=0.25  blM=0.25  blB=0.1  thr=0.6  knee=0.15  haze=0.01  shadow=0.75  energy=0.5  tw=0.06  tm=0.02  rad=0.9  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+06 Black Fine Diffusion
+   Inspired by : Tiffen Black Diffusion/FX
+   fine=0.6  retain=0.7  skin=0.3  halo=0.03  blF=0.12  blM=0.1  blB=0.04  thr=0.65  knee=0.15  haze=0.006  shadow=0.8  energy=0.5  tw=0  tm=0  rad=0.85  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+07 Sensor Fine Diffusion
+   Inspired by : Tiffen Digital Diffusion/FX
+   fine=0.55  retain=0.75  skin=0.2  halo=0.02  blF=0.1  blM=0.06  blB=0.02  thr=0.7  knee=0.12  haze=0.004  shadow=0.7  energy=0.5  tw=0  tm=0  rad=0.6  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+08 Dimple Soft
+   Inspired by : Tiffen Soft/FX
+   fine=0.2  retain=0.5  skin=0  halo=0.22  blF=0.3  blM=0.35  blB=0.1  thr=0.5  knee=0.2  haze=0.01  shadow=0.3  energy=0.5  tw=0.02  tm=0  rad=1.1  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+09 Soft Contrast
+   Inspired by : Tiffen Soft Contrast / Ultra Contrast
+   fine=0.3  retain=0.55  skin=0  halo=0.15  blF=0.15  blM=0.2  blB=0.12  thr=0.5  knee=0.2  haze=0.03  shadow=0.2  energy=0.5  tw=0  tm=0  rad=1  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+10 Pearl
+   Inspired by : Tiffen Pearlescent
+   fine=0.3  retain=0.6  skin=0.2  halo=0.06  blF=0.35  blM=0.4  blB=0.25  thr=0.55  knee=0.2  haze=0.025  shadow=0.3  energy=0.5  tw=0.25  tm=0.35  rad=1.05  stk=0  scol=0  spot=0  glint=0.15  hstr=1
+
+11 Black Pearl
+   Inspired by : Tiffen Black Pearlescent
+   fine=0.3  retain=0.6  skin=0.2  halo=0.05  blF=0.3  blM=0.35  blB=0.2  thr=0.58  knee=0.2  haze=0.012  shadow=0.75  energy=0.5  tw=0.22  tm=0.3  rad=1  stk=0  scol=0  spot=0  glint=0.1  hstr=1
+
+12 Bloom Glass
+   Inspired by : Schneider CineBloom
+   fine=0.12  retain=0.5  skin=0  halo=0.05  blF=0.4  blM=0.55  blB=0.4  thr=0.5  knee=0.2  haze=0.02  shadow=0.4  energy=0.5  tw=0.05  tm=0  rad=1.2  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+13 Black Mist
+   Inspired by : Generic black mist (Hollywood Black Magic / mist family)
+   fine=0.2  retain=0.6  skin=0  halo=0.04  blF=0.3  blM=0.4  blB=0.25  thr=0.56  knee=0.18  haze=0.012  shadow=0.65  energy=0.5  tw=0  tm=0  rad=1  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+14 White Mist
+   Inspired by : Generic white mist
+   fine=0.25  retain=0.5  skin=0  halo=0.06  blF=0.25  blM=0.4  blB=0.4  thr=0.45  knee=0.22  haze=0.05  shadow=0  energy=0.4  tw=0.05  tm=0  rad=1.2  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+15 Clear Mist
+   Inspired by : Tiffen Black Pro-Mist (clear / no-black-dot style)
+   fine=0.1  retain=0.6  skin=0  halo=0.02  blF=0.25  blM=0.25  blB=0.12  thr=0.6  knee=0.15  haze=0.006  shadow=0.5  energy=0.5  tw=0  tm=0  rad=0.9  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+16 Radiant Edge
+   Inspired by : Radiant Soft style edge diffusion
+   fine=0.3  retain=0.55  skin=0  halo=0.1  blF=0.5  blM=0.5  blB=0.2  thr=0.5  knee=0.15  haze=0.012  shadow=0.45  energy=0.6  tw=0.08  tm=0  rad=1  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+17 Dream
+   Inspired by : Dream / heavy fog-mist style
+   fine=0.45  retain=0.4  skin=0  halo=0.25  blF=0.45  blM=0.6  blB=0.55  thr=0.4  knee=0.25  haze=0.06  shadow=0.15  energy=0.4  tw=0.12  tm=0.05  rad=1.3  stk=0  scol=0  spot=0  glint=0  hstr=1
+
+18 Center Spot
+   Inspired by : Center-spot (clear centre) diffuser
+   fine=0.5  retain=0.3  skin=0  halo=0.2  blF=0.3  blM=0.3  blB=0.15  thr=0.5  knee=0.2  haze=0.01  shadow=0.3  energy=0.5  tw=0  tm=0  rad=1  stk=0  scol=0  spot=1  glint=0  hstr=1
+
+19 Blue Streak
+   Inspired by : Anamorphic blue streak filter
+   fine=0  retain=0.6  skin=0  halo=0  blF=0.1  blM=0.12  blB=0.05  thr=0.6  knee=0.15  haze=0.005  shadow=0.6  energy=0.4  tw=0  tm=0  rad=1  stk=1  scol=3  spot=0  glint=0  hstr=2.2
+
+20 Gold Streak
+   Inspired by : Gold / amber streak filter
+   fine=0  retain=0.6  skin=0  halo=0  blF=0.1  blM=0.12  blB=0.05  thr=0.6  knee=0.15  haze=0.005  shadow=0.6  energy=0.4  tw=0.1  tm=0  rad=1  stk=1  scol=4  spot=0  glint=0  hstr=2.2
+

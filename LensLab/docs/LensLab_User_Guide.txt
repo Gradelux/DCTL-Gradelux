@@ -1,0 +1,193 @@
+GRADELUX LENSLAB - USER GUIDE
+============================
+
+LensLab adds the optical character of real lenses and lens filters to your
+image: softness, glow, flare, colour fringing, distortion and falloff. It
+works on Rec.709 Gamma 2.4 images in DaVinci Resolve Studio.
+
+LensLab loads neutral. Nothing changes until you pick a Lens Profile, a
+Filter Type or move a slider.
+
+
+QUICK START
+-----------
+1. Put LensLab on a node after your main grade (see Installation_Guide.txt).
+2. Pick a Lens Profile. Start with Cine Warm Studio or Cine Heritage.
+3. Optional: pick a Filter Type, e.g. Classic Black Mist at 1/4.
+4. Adjust Lens Strength to taste (100 = as designed).
+5. Set Quality Mode to Ultra before the final render.
+
+
+HOW THE SLIDERS WORK
+--------------------
+Almost every slider goes from -100 to +100 and starts at 0.
+- 0     keeps the selected profile exactly as designed.
+- -100  removes that trait from the profile completely.
+- +100  adds more of it, on top of the profile.
+So you can switch profiles at any time without resetting sliders, and the
+same sliders build a look from scratch on Neutral Custom.
+
+
+MAIN CONTROLS
+-------------
+Lens Profile
+  56 looks: Neutral Custom, 20 cinema, 10 anamorphic, 25 vintage stills.
+  See Lens_Profile_Guide.txt.
+
+Lens Strength (0-200, default 100)
+  Scales the whole lens profile. Doesn't affect the filter.
+
+Aperture Character
+  How the lens behaves at a given aperture. Wide open = more softness,
+  glow, fringing and vignette. Stopping down cleans the image up, like a
+  real lens. At f/11-f/16 a slight diffraction softness appears.
+  "Lens Default" is the aperture the profile was tuned at. Apertures wider
+  than the lens can go are treated as wide open. Exposure never changes.
+
+Focal Length Character
+  Makes the profile behave like a wider or longer version of the lens.
+  Wider = more distortion, falloff and corner softness. Longer = flatter,
+  cleaner corners. It doesn't zoom or change framing.
+
+Lens Coating
+  Uncoated and single coated lenses have more glare, warmer flare and
+  stronger ghosts. Modern multi-coated is cleaner. Low Contrast gives the
+  most veiling glare. High Transmission is the cleanest.
+
+Filter Type / Filter Strength / Filter Mix
+  A physical filter in front of the lens. See Filter_Profile_Guide.txt.
+
+Global Mix (0-100)
+  Blends the full LensLab result with the original. 0 returns the original
+  image exactly.
+
+Quality Mode
+  Fast for playback, Balanced (default) for grading, Ultra for the final
+  render. The look is the same in every mode. Higher modes are smoother on
+  lights and large glows.
+
+
+OPTICAL DETAIL
+--------------
+Optical Softness        Overall lens softness, centre and edges.
+Center Sharpness        Crispness in the centre. Positive = crisper.
+Microcontrast           Fine local detail contrast. Negative gives the
+                        gentle "vintage" rendering, positive the snappy
+                        "modern" one. Edges are protected from halos.
+Edge Softness           Softness that increases towards the corners.
+Field Curvature         A soft ring around the frame, like a curved plane
+                        of focus.
+Spherical Aberration    A soft glow on contrasty detail, strongest wide open.
+Swirl                   Tangential softness in the outer frame (the swirl
+                        look). See limits below.
+
+
+OPTICAL ABERRATIONS
+-------------------
+Chromatic Aberration    Colour fringes towards the edges (lateral) and on
+                        out-of-plane detail (longitudinal).
+Purple Fringing         Purple edges next to bright, contrasty highlights.
+Distortion              Positive = barrel. Negative first removes the
+                        profile's own distortion, then adds pincushion.
+Anamorphic Character    Lens Default, Spherical, 1.33x, 1.5x, 1.8x, 2x.
+                        Adds oval softness, horizontal glow and streaks, a
+                        slight cylindrical bow and edge stretch. It never
+                        squeezes, crops or letterboxes the picture.
+                        Spherical removes the anamorphic traits.
+Anamorphic Strength     More or less of the anamorphic traits.
+
+
+DIFFUSION AND FLARE
+-------------------
+Diffusion               Glow around highlights.
+Diffusion Radius        Size of the glow.
+Highlight Threshold     Which areas glow and flare. Lower = more of the
+                        image, higher = only the brightest lights.
+Veiling Glare           Light scattered inside the lens. Lowers contrast
+                        by moving light into the shadows. It doesn't
+                        brighten the frame.
+Flare Intensity         Streaks from bright lights in the frame.
+Flare Length            Streak length.
+Flare Width             Streak thickness.
+Flare Color             Lens Default, Neutral, Warm, Cool, Blue, Amber.
+Flare Direction         Lens Default, Horizontal, Vertical, Cross.
+Ghost Reflection        Soft mirrored reflections of bright areas through
+                        the optical centre. Off by default on every profile.
+
+
+FALLOFF AND GEOMETRY
+--------------------
+Vignette                Corner darkening. The profile's falloff changes
+                        with aperture (mechanical vignette goes away about
+                        two stops down) and focal length.
+Vignette Radius         Where the falloff starts.
+Vignette Softness       How gradual the falloff is.
+Optical Center X / Y    Moves the optical centre (all radial effects).
+Compensation Zoom       Manual extra zoom to hide edges.
+Automatic Edge Compensation
+                        On by default. Applies the smallest crop that stops
+                        distortion and colour fringes pulling in the frame
+                        edge. Only active when distortion or fringing
+                        needs it.
+
+
+CREATIVE
+--------
+Tilt-Shift Softness     Sharp horizontal band, softer top and bottom.
+Prism Separation        Colour split towards the edges, like a prism or a
+                        badly aligned element.
+Diffusion Direction     Stretches the glow horizontally (+) or vertically (-).
+Lens Asymmetry          Makes one side of the frame softer than the other,
+                        like a decentred lens.
+
+
+COMPARE
+-------
+Before / After          Shows the original on the left of the wipe.
+Wipe                    Wipe position.
+
+
+RECIPES
+-------
+Subtle "shot on real glass"
+  Cine Neutral, Lens Strength 60-80, no filter.
+Soft, warm portrait
+  Still 85 Portrait or Cine Warm Studio, Studio Portrait filter at 1/4.
+Classic vintage
+  Cine Heritage, Classic Black Mist at 1/8.
+Night city with lights
+  Cine Fast Eighties or Ana Modern, Black Pearl at 1/4, Quality Ultra
+  for render.
+Anamorphic feel on a spherical shot
+  Ana Modern, Lens Strength 80. Or keep your lens profile and add the
+  Blue Streak filter.
+Dreamy flashback
+  Cine Golden Age, Dream filter at 1/2, Veiling Glare +20.
+
+
+GOOD PRACTICE
+-------------
+- Use LensLab once per clip, after the grade and before grain.
+- Put noise reduction before LensLab.
+- Characterful profiles and strong filters add up. If the image looks too
+  soft, lower Lens Strength first.
+- Use Fast or Balanced while working, Ultra for the final render.
+
+
+LIMITS (honest)
+---------------
+LensLab works on the finished 2D picture, in one pass.
+- It can't see depth, so it can't create real depth of field, bokeh
+  shapes, focus breathing or perspective changes. Swirl, field curvature
+  and oval softness are applied by position in the frame.
+- Flares and ghosts come from bright areas in the frame only.
+- Rec.709 images are clipped at white. LensLab estimates how bright a
+  clipped light really was, so glow strength on clipped areas is an
+  artistic estimate.
+- Profiles are original looks inspired by lens families, not
+  measurements of real lenses.
+- Very long streaks from very small lights can look slightly dotted at
+  their far ends in Fast mode. Balanced and Ultra are smoother.
+- Very large bright areas (windows, sky) with strong anamorphic flare
+  produce wide flare bands. Lower Flare Intensity or raise Highlight
+  Threshold if that's too much.
