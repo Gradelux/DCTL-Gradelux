@@ -45,6 +45,9 @@ Read for conventions only. Nothing was copied or changed. What I took from them:
 - Clipped display-referred whites can't carry scene-referred energy. Scatter uses a gentle near-clip expansion as an artistic estimate.
 - Veiling glare uses a fixed 24-point (Balanced) frame grid for the global component. That component can step slightly when a very bright object crosses a grid point.
 
+- Temporal behaviour: every gather is deterministic and pixel-relative. Filter and streak paths are shift-invariant to within 0.0002 (3 px shift test). Lens profiles vary the blur with frame position (as real lenses do), and distortion and ghosts move differently from the scene by design. Right next to extreme highlights this gives local differences up to about 0.13 code for a 3 px move (99th percentile 0.006). This is smooth variation, not noise, but must be checked on real moving footage in Resolve.
+- Cost: about 760 texture reads per pixel for a typical spherical profile in Balanced, 1,440 for anamorphic (streaks), up to about 1,700 with a heavy filter and ghosts. Fast is about 45% cheaper, Ultra about 65% dearer. Real GPU frame times are unknown until tested in Resolve.
+
 ## Unresolved / needs Resolve testing
 
 See `docs/Testing_Checklist.txt`, section "Requires DaVinci Resolve". In short: compile under Metal, CUDA and OpenCL, combo labels containing `/` and `.`, total UI parameter count (45), GPU frame times, and visual sign-off on real footage.
@@ -58,6 +61,9 @@ See `docs/Testing_Checklist.txt`, section "Requires DaVinci Resolve". In short: 
   - Broad engine rewritten: double-density deterministic rings with alternating radius and a both-neighbour pinpoint gate. Removes petal and concentric-ring artefacts around lights at no extra reads per sample.
   - Streaks: 16/32/48 strata (was 12/24/40), spacing exponent 1.3 (was 1.45), level-off on final streak light. Removes beading; window bands no longer dominate.
   - Ghosts: larger, denser discs (12/7 U, 12/20/32 samples), level-off on ghost light.
-  - NaN sanitiser hardened for fast math.
+  - NaN sanitiser hardened for fast math. Separate wide-range output guard, so deep negatives and superwhites still pass through the delta composite exactly.
+  - Bug: the energy-removal floor `max(img - rem, 0.6*img)` scaled negative values by 0.6 even with nothing removed. Rewritten to remove at most 40% of a pixel's positive light and never touch negatives (found by the negative pass-through test).
+  - Glint-only streak gathers (Sparkle Glass, Pearl, Black Pearl) gather only 5 short lengths with half the strata: 35% faster, visually identical.
+  - Coating glare ratio raised to the power 1.5, so the coating choice reads clearly. The glare shadow toe still protects blacks.
   - Profiles 15, 47 and 49 separated from near-duplicates (distinctness check).
   - Comment numbering of engines aligned; STATUS header added.

@@ -1,0 +1,122 @@
+GRADELUX LENSLAB - TESTING CHECKLIST (v1.1.0)
+============================================
+
+[x] = verified on the CPU harness (dev/). The DCTL source is compiled as C
+      with a shim: gcc C99, g++ and clang, -O3 -ffast-math. Synthetic test
+      images: chart (1920x1080, 3840x2160, 1080x1920, 1440x1440, 2048x858),
+      night scene with point lights, extended lights and a 50x superwhite,
+      backlit portrait.
+[ ] = REQUIRES DAVINCI RESOLVE. Not tested yet. Nothing has been compiled
+      or viewed inside Resolve.
+
+
+A. CPU-VERIFIED
+---------------
+Build
+[x] Compiles warning-free as C99 (gcc), C++ (g++) and clang, fast math.
+[x] Single file, about 86 KB, no embedded LUTs, no companion DCTL needed.
+
+Identity (max |out - source| must be exactly 0)
+[x] Import defaults (Neutral Custom, all sliders 0) .............. 0
+[x] Global Mix 0 on a heavy setup ................................ 0
+[x] Filter Strength Off .......................................... 0
+[x] Lens Strength 0 .............................................. 0
+[x] Filter Mix 0 + Lens Strength 0 ............................... 0
+[x] Before / After, wipe at 100 .................................. 0
+[x] Frame centre with only Vignette active ....................... 0
+[x] Superwhite (7.5) and negative (-3.0, -0.6, -0.4) pixels pass
+    through exactly where the optics change nothing.
+
+Robustness
+[x] All 55 profiles: no NaN / Inf, zero out-of-range texture reads.
+[x] All 20 filters x 5 strengths (night + chart): no NaN / Inf, zero
+    out-of-range reads.
+[x] Injected NaN, +Inf, -Inf and -3.0 pixels: no non-finite output, no
+    spreading to neighbouring pixels.
+[x] Extreme highlight (50x superwhite): no dotted rings, petals or beaded
+    streaks after the v1.1.0 fixes (visual check, night scene).
+[x] Every slider at -100 and +100, all 56 combo options: no NaN, zero
+    out-of-range reads.
+
+Resolution and aspect independence
+[x] Same picture at 1080p and 2x upscaled 4K, 4K result box-downsampled:
+    effect correlation 0.996-0.998, relative difference 4.5-9%.
+[x] Vertical 1080x1920, square 1440x1440, scope 2048x858: clean.
+
+Controls (each changes the image; FAIL if mean change < 0.0001)
+[x] All 45 controls respond: 61 of 65 tests on Cine Seventies.
+    The 4 "fails" are expected:
+    - Aperture "Wide Open" = "Lens Default" (every profile is tuned wide
+      open). Wide Open differs from f/8 as it should.
+    - Field Curvature / Swirl / Purple Fringing at -100 on Seventies: that
+      profile has very little of these traits. On Still 58 Swirl, Field
+      Curvature and Swirl at -100 respond clearly.
+[x] On Neutral Custom, every positive slider builds its effect from
+    nothing (18 tested).
+
+Behaviour
+[x] Aperture (Cine Wild Vintage): corner detail 40% -> 65% -> 76% -> 81%
+    -> 82% from wide open to f/8, slightly lower at f/16 (diffraction).
+    Corner brightness 95% -> 99% (mechanical vignette gone by f/2.8-f/4).
+[x] Focal length: wider = softer and darker corners (18mm 31% / 91%,
+    50mm 43% / 96%, 135mm 54% / 96% corner detail / brightness).
+[x] Quality modes give the same look: Fast vs Ultra about 6% relative
+    difference in the effect, Balanced vs Ultra 1.5-3%.
+[x] Profile distinctness: closest pair RMS difference 0.0098 (two
+    profiles from the same family), median pair 0.098. Three
+    near-duplicates found and separated in v1.1.0.
+[x] Mean frame luminance change within +/-0.04 for every profile.
+[x] Skin hue (portrait) stays within 0.2 degrees for portrait profiles and
+    filters.
+[x] Black filters: large dark areas stay within +0.001 (night scene). White
+    mists, Dream and Soft Contrast lift blacks on purpose, increasing with
+    strength.
+[x] Temporal (3 px scene shift): filters and streaks shift-invariant
+    within 0.0002. Lens profiles vary smoothly with position by design (see
+    DEVELOPMENT_LOG "Temporal behaviour").
+[x] Deterministic: bit-identical output on repeated runs. No random numbers,
+    no jitter.
+
+Performance (texture reads per pixel, CPU counter)
+[x] Typical spherical profile ~760 (Balanced), anamorphic ~1,440, heavy
+    combination ~1,700. Fast ~45% fewer. See Technical_Documentation.txt.
+
+
+B. REQUIRES DAVINCI RESOLVE
+---------------------------
+Compile and load
+[ ] Loads without error on macOS Apple Silicon (Metal). PRIORITY.
+[ ] Loads on Windows / Linux (CUDA, OpenCL).
+[ ] Encrypted .dctle build loads and behaves like the .dctl.
+[ ] All 45 controls appear, in order, with correct defaults.
+[ ] Combo labels with "/" and "." display correctly (f/1.4, 1/8, 1.33x,
+    Before / After). If not, rename to e.g. "f1.4", "1-8".
+[ ] Tooltips show (DEFINE_UI_TOOLTIP).
+[ ] Node does nothing on import (A/B against bypass, scopes identical).
+
+Correctness on GPU
+[ ] Global Mix 0 and default settings: difference matte is black.
+[ ] Extreme highlights (superwhites, clipped sun, practicals): no NaN,
+    black dots, line artefacts or boxes.
+[ ] Noisy footage: no amplified noise, no sparkle from microcontrast.
+[ ] Frame edges with Distortion + Automatic Edge Compensation: no
+    smeared or repeated edge pixels.
+[ ] Vertical, square and scope timelines; proxy and full resolution look
+    the same.
+
+Look sign-off (real footage)
+[ ] All 55 profiles on daylight, night, portrait and backlit shots.
+[ ] All 20 filters at 1/8, 1/4, 1/2, 1, 2.
+[ ] Moving lights and camera moves: no twinkle, shimmer or boiling in
+    glows, streaks and ghosts. Check streaks from tiny lights in Fast.
+[ ] Large bright windows with anamorphic profiles: flare bands acceptable.
+[ ] Skin, greens, blacks: no lifted blacks with black filters, natural skin.
+[ ] Node order Denoise > GradeLab > LensLab > ToneLab > HaloLab > PrintLab
+    > GrainLab behaves well together.
+
+Performance
+[ ] Frame times in Fast / Balanced / Ultra at UHD on Apple Silicon (M-series)
+    and one NVIDIA card. Target: Fast plays back for editing, Ultra renders
+    without timeouts.
+[ ] No GPU watchdog / timeout on Ultra with the heaviest setup
+    (anamorphic + Pearl + Ghost 100 + Cross flare).

@@ -140,6 +140,10 @@ keeps an identical halo and streak and nothing twinkles or boils.
 - Sampled values are sanitised before decoding: NaN -> 0, range limited
   to [-0.5, 1e4] code. The comparison chain is ordered so NaN still maps
   to 0 if a GPU compiler removes the explicit NaN test under fast math.
+- The output gets a separate wide-range guard ([-1e4, 1e4], NaN -> 0), so
+  legitimate deep negatives and superwhites pass through untouched. A
+  non-finite source pixel comes out finite when LensLab is active (NaN ->
+  0, Inf -> range limit). It never spreads to neighbours (tested).
 - Ratios use guarded denominators. Exponents and powers only see
   non-negative arguments. Kernel weights are normalised.
 - Added light is soft-compressed towards each channel's headroom, so
@@ -151,11 +155,19 @@ keeps an identical halo and streak and nothing twinkles or boils.
 8. PERFORMANCE
 --------------
 Cost scales with the modules that are active. Disabled modules are skipped
-(flags from llResolve). Approximate texture reads per pixel (all lens
-modules active, typical character profile, from the CPU harness counter):
-see Testing_Checklist.txt, section "Performance". Streaks and Ultra are the
-most expensive features. CPU harness timings are only relative; real GPU
-frame times must be measured in Resolve.
+(flags from llResolve). Texture reads per pixel, counted by the CPU harness
+(one _tex2D call = one read; RGB taps are 3 reads):
+
+  Setup                                   Fast    Balanced   Ultra
+  Defaults (identity, early exit)            3        3         3
+  Cine Seventies                           423      758      1249
+  Cine Wild Vintage + Classic Black Mist   567     1053      1807
+  Ana Round Front                          759     1443      2402
+  Ana Round Front + Pearl + Ghost 50       885     1685      2769
+
+Streaks (anamorphic, streak filters) and Ultra are the most expensive
+features. Glint-only filters use a short gather. CPU timings are only
+relative. Real GPU frame times must be measured in Resolve.
 
 
 9. PORTABILITY NOTES (Metal priority)

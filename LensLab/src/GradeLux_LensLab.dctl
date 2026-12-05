@@ -415,6 +415,13 @@ __DEVICE__ float llSan(float v)
     if (v != v) return 0.0f;
     return v >= -0.5f ? (v < 1.0e4f ? v : 1.0e4f) : (v < -0.5f ? -0.5f : 0.0f);
 }
+// Output guard: same NaN-safe ordering, wide range, so legitimate source values
+// (deep negatives, superwhites) pass through the delta composite untouched.
+__DEVICE__ float llSanOut(float v)
+{
+    if (v != v) return 0.0f;
+    return v >= -1.0e4f ? (v < 1.0e4f ? v : 1.0e4f) : (v < -1.0e4f ? -1.0e4f : 0.0f);
+}
 // Code values are capped at 1.25 (about 1.7 linear) for optical sampling: extreme
 // superwhites cannot flood sparse kernels. Untouched pixels keep their exact
 // original value through the delta composite at the end of transform().
@@ -1010,7 +1017,7 @@ __DEVICE__ float3 llGlobalMean(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, i
 //  Returns a long (flare length) and a short (glint) response from one gather.
 // -----------------------------------------------------------------------------
 __DEVICE__ LLstreak llStreakEngine(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ tB, LLctx c,
-                                   float dx, float dy, float L, float Wp, float Ls, float thr, float knee)
+                                   float dx, float dy, float L, float Wp, float Ls, float thr, float knee, int shortOnly)
 {
     // Deterministic, pixel-relative offsets (a moving light keeps exactly the
     // same streak: nothing twinkles). Each stratum is read at two points so the
@@ -1019,6 +1026,9 @@ __DEVICE__ LLstreak llStreakEngine(__TEXTURE__ tR, __TEXTURE__ tG, __TEXTURE__ t
     // offsets alternate +/- Wp to give the streak its width.
     LLstreak so;
     int ns = c.q == 0 ? 16 : (c.q == 1 ? 32 : 48);
+    // glint only (no long streak needed): gather just the short tail, which
+    // has decayed to under 1% by 5 short lengths, with half the strata
+    if (shortOnly) { L = llMin(L, 5.0f * Ls); ns = ns / 2; }
     float lam = 0.3f * L;
     float3 aL = v3s(0.0f), aS = v3s(0.0f);
     float inv = 1.0f / (float)ns;
@@ -1285,9 +1295,10 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, __TEXTU
     }
     float fsum = llMin(o.fBlF + o.fBlM + o.fBlB, 1.2f);
     float3 rem = v3add(v3scale(hSelfL, 0.4f * o.dif), v3scale(hSelfF, 0.5f * fA * o.fEnergy * fsum));
-    img.x = llMax(img.x - rem.x, 0.6f * img.x);
-    img.y = llMax(img.y - rem.y, 0.6f * img.y);
-    img.z = llMax(img.z - rem.z, 0.6f * img.z);
+    // remove at most 40% of a pixel's own (positive) light; negatives untouched
+    img.x -= llMin(llMax(rem.x, 0.0f), 0.4f * llMax(img.x, 0.0f));
+    img.y -= llMin(llMax(rem.y, 0.0f), 0.4f * llMax(img.y, 0.0f));
+    img.z -= llMin(llMax(rem.z, 0.0f), 0.4f * llMax(img.z, 0.0f));
 
     // purple fringing at bright high-contrast edges (adds red+blue, never on the highlight itself)
     if (wantP) {
@@ -1312,7 +1323,8 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, __TEXTU
         float sat = 0.85f;
         float3 st = v3s(0.0f);
         if (doH) {
-            LLstreak s = llStreakEngine(p_TexR, p_TexG, p_TexB, c, 1.0f, 0.0f, L, Wp, Ls, thrS, 0.1f);
+            LLstreak s = llStreakEngine(p_TexR, p_TexG, p_TexB, c, 1.0f, 0.0f, L, Wp, Ls, thrS, 0.1f,
+                                        (lensH || o.streakF > 1e-4f) ? 0 : 1);
             float Yl = v3luma(s.lng);
             float3 col = v3lerp(s.lng, v3scale(o.lensTint, Yl), sat);
             if (lensH) st = v3mad(st, col, 1.1f * o.streak);
@@ -1320,7 +1332,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, __TEXTU
             if (o.glint > 1e-4f) added = v3mad(added, v3scale(s.shrt, 1.0f / (1.0f + 2.0f * v3luma(s.shrt))), 0.3f * o.glint);
         }
         if (doV) {
-            LLstreak s = llStreakEngine(p_TexR, p_TexG, p_TexB, c, 0.0f, 1.0f, L, Wp, Ls, thrS, 0.1f);
+            LLstreak s = llStreakEngine(p_TexR, p_TexG, p_TexB, c, 0.0f, 1.0f, L, Wp, Ls, thrS, 0.1f, lensV ? 0 : 1);
             float Yl = v3luma(s.lng);
             float3 col = v3lerp(s.lng, v3scale(o.lensTint, Yl), sat);
             if (lensV) st = v3mad(st, col, (o.stDir == 3 ? 0.8f : 1.1f) * o.streak);
@@ -1362,7 +1374,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, __TEXTU
     float3 res = make_float3(orig.x + (e1.x - e0.x) * gmix,
                              orig.y + (e1.y - e0.y) * gmix,
                              orig.z + (e1.z - e0.z) * gmix);
-    res = make_float3(llSan(res.x), llSan(res.y), llSan(res.z));
+    res = make_float3(llSanOut(res.x), llSanOut(res.y), llSanOut(res.z));
 
     // Before / After wipe (left = original)
     if (beforeAfter) {

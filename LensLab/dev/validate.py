@@ -38,7 +38,12 @@ if "scale" in secs:
 
 if "temporal" in secs:
     print("== TEMPORAL STABILITY (scene moved 3 px right; result moved back and compared)")
-    for p in (dict(lensProfile=25), dict(lensProfile=4), dict(filterType=10, filterStrength=4), dict(lensProfile=13, ghostAmt=100)):
+    # Distortion and ghosts legitimately move differently from the scene (a real
+    # lens does the same), so they are also tested switched off: what remains
+    # must be translation invariant apart from the slow radial variation.
+    for p in (dict(lensProfile=25), dict(lensProfile=4), dict(lensProfile=13, ghostAmt=100),
+              dict(lensProfile=25, distortionAmt=-100, chromaticAb=-100, anaStrength=-100),
+              dict(lensProfile=4, distortionAmt=-100, chromaticAb=-100), dict(filterType=10, filterStrength=4), dict(filterType=19, filterStrength=4)):
         a, o, _ = run("night_1920x1080", **p); b, s2, _ = run("nightshift_1920x1080", **p)
         d = o - a; ds = (s2 - b)[:, :, 3:]; d = d[:, :, :-3]
         crop = (slice(None), slice(40, -40), slice(40, -40))

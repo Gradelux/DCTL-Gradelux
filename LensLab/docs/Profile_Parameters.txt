@@ -190,9 +190,9 @@ LENS PROFILES
 15 Cine Refined   [Cinema spherical]
    Inspired by : Leitz Summicron-C
    Basics      : T2 max, default T2, 40mm, coat 4, squeeze 1x
-   sc=0.04  se=0.3  sp=2.8  fc=0.135  fcr=0.65  ast=0.05  sw=0.05  swr=0.7  mic=0.06
-   cr=0.12  sa=0.022  sar=1.1  k1=0.002  k2=0  kx=0  mu=0  dec=0.01  caR=0.06
-   caB=-0.04  caL=0.06  pf=0.05  dif=0.1  difr=1.1  glr=0.003  gho=0.5  stk=0.02  stl=0.8
+   sc=0.04  se=0.3  sp=2.8  fc=0.135  fcr=0.65  ast=0.05  sw=0.05  swr=0.7  mic=0.1
+   cr=0.12  sa=0.015  sar=1.1  k1=0.002  k2=0  kx=0  mu=0  dec=0.01  caR=0.06
+   caB=-0.04  caL=0.06  pf=0.05  dif=0.07  difr=1.1  glr=0.003  gho=0.5  stk=0.02  stl=0.8
    fcol=0  trw=0.08  trg=0  vig=0.4  pup=0.5  apr=0.9  thr=0.01
 
 16 Cine Gentle LF   [Cinema spherical]
@@ -446,10 +446,10 @@ LENS PROFILES
 47 Still 50 Neutral   [Vintage stills]
    Inspired by : Nikon Nikkor AI-S 50mm f/1.4
    Basics      : T1.4 max, default T1.4, 50mm, coat 3, squeeze 1x
-   sc=0.16  se=0.675  sp=2.3  fc=0.3  fcr=0.55  ast=0.15  sw=0.1  swr=0.6  mic=0.02
-   cr=0.1  sa=0.066  sar=1  k1=0.012  k2=0  kx=0  mu=0  dec=0.02  caR=0.3
-   caB=-0.2  caL=0.35  pf=0.35  dif=0.25  difr=1  glr=0.0054  gho=0.9  stk=0.03  stl=0.8
-   fcol=0  trw=0.05  trg=0  vig=0.85  pup=0.6  apr=1.15  thr=-0.01
+   sc=0.2  se=0.675  sp=2.3  fc=0.3  fcr=0.55  ast=0.15  sw=0.1  swr=0.6  mic=-0.03
+   cr=0.1  sa=0.075  sar=1  k1=0.012  k2=0  kx=0  mu=0  dec=0.02  caR=0.3
+   caB=-0.2  caL=0.35  pf=0.25  dif=0.25  difr=1  glr=0.0054  gho=0.9  stk=0.03  stl=0.8
+   fcol=0  trw=0.05  trg=0  vig=0.7  pup=0.6  apr=1.15  thr=-0.01
 
 48 Still 35 Neutral   [Vintage stills]
    Inspired by : Nikon Nikkor AI-S 35mm f/2
@@ -462,10 +462,10 @@ LENS PROFILES
 49 Still 50 Compact   [Vintage stills]
    Inspired by : Olympus OM Zuiko 50mm f/1.4
    Basics      : T1.4 max, default T1.4, 50mm, coat 3, squeeze 1x
-   sc=0.176  se=0.7125  sp=2.2  fc=0.3  fcr=0.55  ast=0.15  sw=0.12  swr=0.6  mic=-0.02
-   cr=0.05  sa=0.0715  sar=1  k1=0.01  k2=0  kx=0  mu=0  dec=0.03  caR=0.3
-   caB=-0.2  caL=0.35  pf=0.3  dif=0.28  difr=1  glr=0.006  gho=1  stk=0.03  stl=0.8
-   fcol=1  trw=0.15  trg=0.02  vig=0.85  pup=0.6  apr=1.15  thr=-0.02
+   sc=0.176  se=0.7125  sp=2.2  fc=0.3  fcr=0.55  ast=0.15  sw=0.12  swr=0.6  mic=-0.12
+   cr=0.05  sa=0.09  sar=1  k1=0.006  k2=0  kx=0  mu=0  dec=0.03  caR=0.3
+   caB=-0.2  caL=0.35  pf=0.3  dif=0.34  difr=1  glr=0.006  gho=1  stk=0.03  stl=0.8
+   fcol=2  trw=0  trg=0.02  vig=0.7  pup=0.6  apr=1.15  thr=-0.02
 
 50 Still 58 Silk   [Vintage stills]
    Inspired by : Minolta Rokkor 58mm f/1.2
